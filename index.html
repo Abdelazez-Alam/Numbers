@@ -154,6 +154,35 @@ label textarea{resize:vertical;min-height:70px}
 .stat b{display:block;font-size:22px;font-weight:800}.stat small{color:var(--mut);font-size:12.5px}
 .grid.list{grid-template-columns:1fr}
 @keyframes fadeX{to{opacity:1}}
+[hidden]{display:none!important}
+.ac{position:relative}
+.aclist{position:absolute;top:calc(100% + 4px);right:0;left:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 34px rgba(10,20,50,.22);max-height:200px;overflow:auto;padding:4px;animation:rise .25s both}
+.aclist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:right;padding:9px 11px;border-radius:9px;font-weight:500;font-size:14.5px;transition:background .15s}
+.aclist button:hover,.aclist button.on{background:var(--soft2)}
+.aclist small{background:var(--soft2);border-radius:20px;padding:1px 8px;color:var(--mut);font-size:12px}
+.aclist button.on small,.aclist button:hover small{background:var(--card)}
+.acn{padding:10px 12px;font-size:13px;color:var(--mut);font-weight:500}
+.err{background:#ffe9ed;color:#b4122f;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.6;display:flex;gap:10px;justify-content:space-between;align-items:center;animation:shake .45s}
+.err button{font-weight:700;text-decoration:underline;white-space:nowrap}
+html[data-theme=dark] .err{background:#3a1822;color:#ffb3c0}
+label input.bad{border-color:#e11d48!important}
+@keyframes shake{20%,60%{transform:translateX(7px)}40%,80%{transform:translateX(-7px)}}
+.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
+.pic{display:flex;gap:14px;align-items:center}
+.pv{width:72px;height:72px;border-radius:20px;background:var(--soft2);display:grid;place-items:center;font-size:30px;overflow:hidden;flex:none;border:2px dashed var(--line);transition:.3s}
+.pv img{width:100%;height:100%;object-fit:cover}.pv:hover{transform:scale(1.06) rotate(-3deg)}
+.pb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pb small{flex-basis:100%;color:var(--mut);font-size:12px}
+.pager{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:26px 0 6px}
+.pager button{min-width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:700;transition:.2s}
+.pager button:hover:not(:disabled){transform:translateY(-2px);background:var(--soft2)}
+.pager button.on{background:var(--acc);color:#2b1c00;border-color:transparent;box-shadow:0 6px 14px color-mix(in srgb,var(--acc) 40%,transparent)}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager small{flex-basis:100%;text-align:center;color:var(--mut);margin-top:6px}.pager span{color:var(--mut)}
+.card.gone .av{filter:grayscale(.55)}.card.gone .left{font-size:12.5px;color:var(--mut);margin-top:10px}
+.act .rs{background:#16a34a;color:#fff}.act .pg{background:#ffe0e6;color:#b4122f}
+.toast button{margin-inline-start:14px;font-weight:700;color:var(--acc);text-decoration:underline}
+.toast.act{pointer-events:auto}
+.stat{grid-template-columns:repeat(4,1fr)!important}
 @keyframes rise{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
@@ -199,14 +228,16 @@ label textarea{resize:vertical;min-height:70px}
 
 <dialog id="dItem"><form method="dialog" id="fItem">
  <h2 id="tItem">إضافة جديدة</h2>
+ <div class="pic"><div class="pv" id="picPrev">📷</div><div class="pb"><button type="button" class="sbtn" id="picBtn">اختيار صورة</button><button type="button" class="sbtn" id="picRm" hidden>إزالة</button><small>اختياري · تُصغَّر تلقائيًا ولا تغادر جهازك</small></div><input type="file" id="picFile" accept="image/*" hidden></div>
  <label>الاسم<input id="iName" required maxlength="60" placeholder="مثال: أحمد محمد / سوبر ماركت النور"></label>
  <div class="two">
   <label>التصنيف<select id="iCat" required></select></label>
-  <label>الوظيفة / النشاط<input id="iJob" maxlength="40" placeholder="كهربائي، سباك…"></label>
+  <label class="ac">الوظيفة / النشاط<input id="iJob" maxlength="40" autocomplete="off" placeholder="اكتب أو اختر من المسجّلة"><div class="aclist" id="jobList" hidden></div></label>
  </div>
  <label>رقم الهاتف<input id="iPhone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></label>
  <label>العنوان<input id="iAddr" maxlength="120" placeholder="المنطقة، الشارع، علامة مميزة"></label>
  <label>ملاحظات<textarea id="iNote" maxlength="300" placeholder="مواعيد العمل، التقييم، السعر…"></textarea></label>
+ <div class="err" id="iErr" hidden></div>
  <div class="dbtn"><button type="submit" class="btn pri">حفظ</button><button type="button" class="btn gh" data-close>إلغاء</button></div>
 </form></dialog>
 
@@ -228,15 +259,17 @@ const COLORS=['#2563eb','#e11d48','#059669','#d97706','#7c3aed','#0891b2','#db27
 const EMOJIS=['🛠️','🛒','🍽️','☕','💊','🏥','🏫','🚗','🧺','💈','📱','🏋️','🍰','🌸','📚','🏠'];
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let S={cats:[],items:[]},active='all',q='',pickEmoji=EMOJIS[0],editId=null;
+let S={cats:[],items:[],trash:[]},active='all',q='',pickEmoji=EMOJIS[0],editId=null,page=1,tmpImg;
+const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
 const PKEY='dalili_settings_v1';
-let P={theme:'light',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20'};
+let P={theme:'light',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20',ps:24};
 try{Object.assign(P,JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){}
 if(!/^#[0-9a-f]{6}$/i.test(P.accent))P.accent='#f5a524';
 if(!/^\d{1,4}$/.test(String(P.cc)))P.cc='20';
 P.cc=String(P.cc);
+if(![12,24,48,96].includes(+P.ps))P.ps=24;P.ps=+P.ps;
 const saveP=()=>{try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}};
 function applyP(){
  const d=document.documentElement,dark=P.theme==='dark'||(P.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -246,16 +279,83 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyP);
 applyP();
 
 /* storage */
+/* images (IndexedDB) */
+const okImg=v=>typeof v==='string'&&v.length<200000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v);
+const idb={db:null,
+ open(){return new Promise(r=>{try{const q=indexedDB.open('dalili_img',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>{this.db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
+ all(){return new Promise(r=>{if(!this.db)return r([]);const o=[];try{const c=this.db.transaction('img').objectStore('img').openCursor();c.onsuccess=()=>{const u=c.result;if(u){o.push([u.key,u.value]);u.continue()}else r(o)};c.onerror=()=>r(o)}catch(e){r(o)}})},
+ put(k,v){try{this.db&&this.db.transaction('img','readwrite').objectStore('img').put(v,k)}catch(e){}},
+ del(k){try{this.db&&this.db.transaction('img','readwrite').objectStore('img').delete(k)}catch(e){}},
+ clear(){try{this.db&&this.db.transaction('img','readwrite').objectStore('img').clear()}catch(e){}}};
+function setImgs(o){
+ IMG.clear();idb.clear();
+ if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if((S.items.some(i=>i.id===k)||S.trash.some(i=>i.id===k))&&okImg(v)){IMG.set(k,v);idb.put(k,v)}
+}
+const exportData=()=>{const imgs={};[...S.items,...S.trash].forEach(i=>IMG.has(i.id)&&(imgs[i.id]=IMG.get(i.id)));return{...S,imgs}};
+
+/* trash */
+function trashItem(it){
+ S.items=S.items.filter(i=>i.id!==it.id);
+ const c=catOf(it.cat);S.trash.unshift({...it,at:Date.now(),cn:c.name,ci:c.icon,cc:c.color});
+}
+function purgeTrash(){
+ const lim=Date.now()-TRASH_DAYS*864e5,old=S.trash.filter(t=>t.at<lim);
+ if(old.length){S.trash=S.trash.filter(t=>t.at>=lim);old.forEach(t=>{IMG.delete(t.id);idb.del(t.id)});save()}
+}
+function restoreItem(id){
+ const t=S.trash.find(x=>x.id===id);if(!t)return;
+ const n=nk(t.name),ph=phKey(t.phone);
+ const d=S.items.find(i=>nk(i.name)===n||(ph.length>=6&&phKey(i.phone)===ph));
+ if(d){toast(`لا يمكن الاستعادة: الاسم أو الرقم مسجّل في “${d.name}”`);return}
+ if(!S.cats.some(c=>c.id===t.cat))S.cats.push({id:t.cat,name:t.cn||'تصنيف',icon:t.ci||'📌',color:t.cc||COLORS[S.cats.length%COLORS.length]});
+ const{at,cn,ci,cc,...it}=t;S.items.unshift(it);S.trash=S.trash.filter(x=>x.id!==id);
+ save();render();toast('تمت الاستعادة')
+}
+function purgeItem(id){
+ const t=S.trash.find(x=>x.id===id);if(!t||!confirm(`حذف “${t.name}” نهائيًا؟ لا يمكن التراجع.`))return;
+ S.trash=S.trash.filter(x=>x.id!==id);IMG.delete(id);idb.del(id);save();render();toast('تم الحذف نهائيًا')
+}
+function emptyTrash(){
+ if(!S.trash.length||!confirm(`حذف ${S.trash.length} سجل نهائيًا؟ لا يمكن التراجع.`))return;
+ S.trash.forEach(t=>{IMG.delete(t.id);idb.del(t.id)});S.trash=[];save();render();toast('تم تفريغ المحذوفات')
+}
+function pager(total){
+ const ps=P.ps,pages=Math.ceil(total/ps);if(pages<=1)return '';
+ const nums=[];for(let i=1;i<=pages;i++){if(i===1||i===pages||Math.abs(i-page)<=1)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…')}
+ return `<div class="pager"><button data-pg="${page-1}" ${page<2?'disabled':''} aria-label="السابق">›</button>`+
+  nums.map(n=>n==='…'?'<span>…</span>':`<button data-pg="${n}" class="${n===page?'on':''}">${n}</button>`).join('')+
+  `<button data-pg="${page+1}" ${page>=pages?'disabled':''} aria-label="التالي">‹</button><small>${(page-1)*ps+1}–${Math.min(page*ps,total)} من ${total}</small></div>`;
+}
+function renderTrash(){
+ const total=S.trash.length,ps=P.ps,pages=Math.max(1,Math.ceil(total/ps));if(page>pages)page=pages;
+ const view=S.trash.slice((page-1)*ps,page*ps);
+ let h=`<div class="top"><h2>🗑️ المحذوفات</h2><span>${total} سجل · تُحذف نهائيًا بعد ${TRASH_DAYS} يومًا</span></div><div class="chips">${total?'<button class="chip" data-empty>تفريغ المحذوفات</button>':''}</div>`;
+ if(!total)h+='<div class="empty"><div class="big">✨</div><h3>المحذوفات فارغة</h3><p>السجلات التي تحذفها تنتظر هنا لتستعيدها عند الحاجة.</p></div>';
+ else h+=`<div class="grid ${P.view==='list'?'list':''}">`+view.map((it,i)=>{
+  const left=Math.max(0,TRASH_DAYS-Math.floor((Date.now()-it.at)/864e5));
+  return `<article class="card gone" style="--c:${esc(it.cc||'#64748b')};animation-delay:${Math.min(i,14)*55}ms">
+   <div class="ch"><div class="av">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:esc(it.ci||'📌')}</div><div><h3>${esc(it.name)}</h3>${it.job?`<span class="job">${esc(it.job)}</span>`:''}</div></div>
+   ${it.phone?`<div class="row ph"><span>${esc(it.phone)}</span><i>📞</i></div>`:''}
+   <div class="left">⏳ يُحذف نهائيًا بعد ${left} يوم · ${esc(it.ci||'')} ${esc(it.cn||'')}</div>
+   <div class="act"><button class="rs" data-restore="${esc(it.id)}">↩ استعادة</button><button class="pg" data-purge="${esc(it.id)}">حذف نهائي</button></div>
+  </article>`}).join('')+'</div>'+pager(total);
+ $('#content').innerHTML=h;
+}
+
 const SAFE=/^[\w-]{1,40}$/,okId=v=>typeof v==='string'&&SAFE.test(v),str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 function clean(d){
  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.items))throw new Error('bad data');
- const ids=new Set(),seen=new Set();
- const cats=d.cats.filter(c=>c&&okId(c.id)&&!ids.has(c.id)&&ids.add(c.id)).slice(0,200).map((c,i)=>({id:c.id,name:str(c.name,30)||'تصنيف',icon:str(c.icon,8).replace(/[<>&"'`]/g,'')||'📌',color:/^#[0-9a-f]{6}$/i.test(c.color)?c.color:COLORS[i%COLORS.length]}));
- const items=d.items.filter(x=>x&&okId(x.id)&&ids.has(x.cat)&&!seen.has(x.id)&&seen.add(x.id)).slice(0,20000).map(x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',job:str(x.job,40),phone:str(x.phone,30),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0}));
- return{cats,items};
+ const ids=new Set(),seen=new Set(),icon=v=>str(v,8).replace(/[<>&"'`]/g,'')||'📌',col=(v,i)=>/^#[0-9a-f]{6}$/i.test(v)?v:COLORS[i%COLORS.length];
+ const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',job:str(x.job,40),phone:str(x.phone,30),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0});
+ const cats=d.cats.filter(c=>c&&okId(c.id)&&!ids.has(c.id)&&ids.add(c.id)).slice(0,200).map((c,i)=>({id:c.id,name:str(c.name,30)||'تصنيف',icon:icon(c.icon),color:col(c.color,i)}));
+ const items=d.items.filter(x=>x&&okId(x.id)&&ids.has(x.cat)&&!seen.has(x.id)&&seen.add(x.id)).slice(0,20000).map(fields);
+ const trash=(Array.isArray(d.trash)?d.trash:[]).filter(x=>x&&okId(x.id)&&okId(x.cat)&&!seen.has(x.id)&&seen.add(x.id)).slice(0,5000)
+  .map(x=>({...fields(x),at:Number.isFinite(x.at)?x.at:Date.now(),cn:str(x.cn,30),ci:icon(x.ci),cc:col(x.cc,0)}));
+ return{cats,items,trash};
 }
 function load(){
  try{const r=localStorage.getItem(KEY);if(r){S=clean(JSON.parse(r));return}}catch(e){}
+ S={cats:[],items:[],trash:[]};
  S.cats=[['صنايعي','🛠️'],['سوبر ماركت','🛒'],['مطاعم','🍽️'],['كافيهات','☕'],['صيدليات','💊']].map((c,i)=>({id:uid()+i,name:c[0],icon:c[1],color:COLORS[i]}));
  const c=n=>S.cats.find(x=>x.name===n).id;
  S.items=[
@@ -317,12 +417,13 @@ function hl(text){
 
 /* render */
 function renderNav(){
- const mk=(id,ic,nm,ct,extra='')=>`<button class="nav-i ${active===id&&!q?'on':''}" data-id="${id}" style="--c:${extra||'#eef2f8'};animation-delay:${renderNav.i++*45}ms"><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span><span class="ct">${ct}</span>${id.length>3&&id!=='all'&&id!=='fav'?'<span class="del" data-del="'+id+'" title="حذف التصنيف">✕</span>':''}</button>`;
+ const mk=(id,ic,nm,ct,extra='')=>`<button class="nav-i ${active===id&&!q?'on':''}" data-id="${id}" style="--c:${extra||'#eef2f8'};animation-delay:${renderNav.i++*45}ms"><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span><span class="ct">${ct}</span>${id.length>3&&id!=='all'&&id!=='fav'&&id!=='trash'?'<span class="del" data-del="'+id+'" title="حذف التصنيف">✕</span>':''}</button>`;
  renderNav.i=0;
- $('#nav').innerHTML=mk('all','🗂️','الكل',S.items.length)+mk('fav','⭐','المفضلة',S.items.filter(i=>i.fav).length)+'<div class="sep"></div>'+
+ $('#nav').innerHTML=mk('all','🗂️','الكل',S.items.length)+mk('fav','⭐','المفضلة',S.items.filter(i=>i.fav).length)+mk('trash','🗑️','المحذوفات',S.trash.length)+'<div class="sep"></div>'+
   S.cats.map(c=>mk(c.id,c.icon,c.name,S.items.filter(i=>i.cat===c.id).length,c.color+'33')).join('');
 }
 function renderList(){
+ if(active==='trash'&&!q.trim()){renderTrash();return}
  let list,title,sub='';
  if(q.trim()){list=search(q);title='نتائج البحث';sub=`“${esc(q.trim())}”`}
  else if(active==='all'){list=S.items;title='كل السجلات'}
@@ -332,6 +433,8 @@ function renderList(){
   if(P.sort==='name')list=[...list].sort((a,b)=>L(a.name,b.name));
   else if(P.sort==='job')list=[...list].sort((a,b)=>L(a.job,b.job)||L(a.name,b.name));
   else if(P.sort==='old')list=[...list].reverse();}
+ const total=list.length,pages=Math.max(1,Math.ceil(total/P.ps));if(page>pages)page=pages;
+ const view=list.slice((page-1)*P.ps,page*P.ps);
  const jobs=[...new Set(list.map(i=>i.job).filter(Boolean))].slice(0,10);
  let h=`<div class="top"><h2>${active!=='all'&&!q.trim()&&active!=='fav'?esc(title):title}</h2><span>${sub} ${list.length} سجل</span></div>`;
  if(!q.trim()&&jobs.length>1)h+='<div class="chips">'+jobs.map(j=>`<button class="chip" data-job="${esc(j)}">${esc(j)}</button>`).join('')+'</div>';
@@ -339,18 +442,18 @@ function renderList(){
  if(!list.length){
   h+=q.trim()?`<div class="empty"><div class="big">🔎</div><h3>لا توجد نتائج</h3><p>جرّب كلمة أقصر أو ابحث بجزء من الاسم أو الرقم.</p></div>`
    :`<div class="empty"><div class="big">📭</div><h3>لا يوجد سجلات هنا بعد</h3><p>أضف أول صنايعي أو محل في هذا التصنيف.</p><button class="btn pri" data-add>＋ إضافة سجل</button></div>`;
- }else h+=`<div class="grid ${P.view==='list'?'list':''}">`+list.map((it,i)=>{
+ }else h+=`<div class="grid ${P.view==='list'?'list':''}">`+view.map((it,i)=>{
   const c=catOf(it.cat),ph=(it.phone||'').replace(/[^\d+]/g,''),wa=ph.replace(/^\+/,'').replace(/^0/,P.cc);
   return `<article class="card" style="--c:${c.color};animation-delay:${Math.min(i,14)*55}ms">
    <button class="fav ${it.fav?'on':''}" data-fav="${it.id}" aria-label="مفضلة">${it.fav?'★':'☆'}</button>
-   <div class="ch"><div class="av">${c.icon}</div><div><h3>${hl(it.name)}</h3>${it.job?`<span class="job">${hl(it.job)}</span>`:''}</div></div>
+   <div class="ch"><div class="av">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:c.icon}</div><div><h3>${hl(it.name)}</h3>${it.job?`<span class="job">${hl(it.job)}</span>`:''}</div></div>
    ${it.phone?`<div class="row ph"><span>${hl(it.phone)}</span><i>📞</i></div>`:''}
    ${it.addr?`<div class="row"><i>📍</i><span>${hl(it.addr)}</span></div>`:''}
    ${it.note?`<div class="row note"><i>📝</i><span>${hl(it.note)}</span></div>`:''}
    ${q.trim()?`<div class="cb">${c.icon} ${esc(c.name)}</div>`:''}
    <div class="act">${ph?`<a class="call" href="tel:${ph}">اتصال</a><a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">واتساب</a>`:''}
     <button class="ico" data-edit="${it.id}" title="تعديل">✏️</button><button class="ico rm" data-rm="${it.id}" title="حذف">🗑️</button></div>
-  </article>`}).join('')+'</div>';
+  </article>`}).join('')+'</div>'+pager(total);
  $('#content').innerHTML=h;
 }
 const render=()=>{renderNav();renderList();$('#sbox').classList.toggle('has',!!q)};
@@ -359,21 +462,25 @@ const render=()=>{renderNav();renderList();$('#sbox').classList.toggle('has',!!q
 $('#nav').onclick=e=>{
  const d=e.target.closest('[data-del]');
  if(d){e.stopPropagation();const c=catOf(d.dataset.del),n=S.items.filter(i=>i.cat===c.id).length;
-  if(confirm(`حذف تصنيف “${c.name}”${n?` مع ${n} سجل بداخله`:''}؟`)){S.cats=S.cats.filter(x=>x.id!==c.id);S.items=S.items.filter(i=>i.cat!==c.id);if(active===c.id)active='all';save();render();toast('تم حذف التصنيف')}return}
+  if(confirm(`حذف تصنيف “${c.name}”${n?` ونقل ${n} سجل إلى المحذوفات`:''}؟`)){S.items.filter(i=>i.cat===c.id).forEach(trashItem);S.cats=S.cats.filter(x=>x.id!==c.id);if(active===c.id)active='all';save();render();toast(n?'حُذف التصنيف ونُقلت سجلاته إلى المحذوفات':'تم حذف التصنيف')}return}
  const b=e.target.closest('.nav-i');if(!b)return;
- active=b.dataset.id;q='';$('#q').value='';document.body.classList.remove('open');render();$('#content').scrollTop=0;
+ active=b.dataset.id;page=1;q='';$('#q').value='';document.body.classList.remove('open');render();$('#content').scrollTop=0;
 };
 $('#content').onclick=e=>{
  const t=e.target.closest('button');if(!t)return;
  const D=t.dataset;
- if(D.job){$('#q').value=q=D.job;render()}
+ if(D.pg){page=+D.pg;render();$('#content').scrollTop=0}
+ else if(D.restore)restoreItem(D.restore)
+ else if(D.purge)purgeItem(D.purge)
+ else if(D.empty!==undefined)emptyTrash()
+ else if(D.job){page=1;$('#q').value=q=D.job;render()}
  else if(D.add!==undefined)openItem();
  else if(D.fav){const it=S.items.find(i=>i.id===D.fav);it.fav=it.fav?0:1;save();render()}
  else if(D.edit)openItem(D.edit);
- else if(D.rm){const it=S.items.find(i=>i.id===D.rm);if(confirm(`حذف “${it.name}”؟`)){S.items=S.items.filter(i=>i.id!==it.id);save();render();toast('تم الحذف')}}
+ else if(D.rm){const it=S.items.find(i=>i.id===D.rm);trashItem(it);save();render();toast('نُقل إلى المحذوفات',()=>restoreItem(it.id))}
 };
-let tm;$('#q').oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{q=e.target.value;render()},120)};
-$('#clr').onclick=()=>{q='';$('#q').value='';render();$('#q').focus()};
+let tm;$('#q').oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{q=e.target.value;page=1;render()},120)};
+$('#clr').onclick=()=>{q='';page=1;$('#q').value='';render();$('#q').focus()};
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
 $('#burger').onclick=()=>document.body.classList.add('open');
 $('#shade').onclick=()=>document.body.classList.remove('open');
@@ -386,15 +493,93 @@ function openItem(id){
  $('#tItem').textContent=id?'تعديل السجل':'إضافة جديدة';
  $('#iCat').innerHTML=S.cats.map(c=>`<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join('');
  $('#iCat').value=it.cat||(S.cats.some(c=>c.id===active)?active:S.cats[0].id);
- $('#iName').value=it.name||'';$('#iJob').value=it.job||'';$('#iPhone').value=it.phone||'';$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';
+ $('#iName').value=it.name||'';$('#iJob').value=it.job||'';$('#iPhone').value=it.phone||'';$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';checkDup();$('#jobList').hidden=true;tmpImg=undefined;drawPic();
  $('#dItem').showModal();$('#iName').focus();
 }
 $('#addItem').onclick=()=>openItem();
-$('#fItem').onsubmit=()=>{
+$('#fItem').onsubmit=e=>{
+ const d=checkDup();if(d){e.preventDefault();shakeErr(d);return}
  const v={name:$('#iName').value.trim(),cat:$('#iCat').value,job:$('#iJob').value.trim(),phone:$('#iPhone').value.trim(),addr:$('#iAddr').value.trim(),note:$('#iNote').value.trim()};
+ const jx=S.items.find(i=>i.job&&i.id!==editId&&nk(i.job)===nk(v.job));if(jx)v.job=jx.job;
+ const sid=editId||uid();
  if(editId){Object.assign(S.items.find(i=>i.id===editId),v);toast('تم تحديث السجل')}
- else{S.items.unshift({...v,id:uid(),fav:0});toast('تمت الإضافة')}
- active=v.cat;q='';$('#q').value='';save();render();
+ else{S.items.unshift({...v,id:sid,fav:0});toast('تمت الإضافة')}
+ if(tmpImg!==undefined){if(tmpImg){IMG.set(sid,tmpImg);idb.put(sid,tmpImg)}else{IMG.delete(sid);idb.del(sid)}}
+ active=v.cat;page=1;q='';$('#q').value='';save();render();
+};
+
+/* duplicate guard + job autocomplete */
+const nk=s=>norm(s).replace(/\s+/g,' ').trim();
+const phKey=v=>{const d=norm(v).replace(/\D/g,'');return d.length>=9?d.slice(-9):d};
+function dup(){
+ const name=nk($('#iName').value),ph=phKey($('#iPhone').value);
+ for(const it of S.items){
+  if(it.id===editId)continue;
+  if(name&&nk(it.name)===name)return{f:'iName',it,msg:'هذا الاسم مسجّل بالفعل'};
+  if(ph.length>=6&&phKey(it.phone)===ph)return{f:'iPhone',it,msg:'هذا الرقم مسجّل بالفعل'};
+ }
+ return null;
+}
+function checkDup(){
+ const d=dup(),er=$('#iErr');
+ $('#iName').classList.toggle('bad',d?.f==='iName');$('#iPhone').classList.toggle('bad',d?.f==='iPhone');
+ if(d){const c=catOf(d.it.cat);er.innerHTML=`<span>⚠️ ${d.msg}: <b>${esc(d.it.name)}</b> (${esc(c.icon)} ${esc(c.name)})</span><button type="button" data-goto="${esc(d.it.id)}">فتح السجل</button>`}
+ er.hidden=!d;return d;
+}
+function shakeErr(d){const e=$('#iErr');e.style.animation='none';void e.offsetWidth;e.style.animation='';$('#'+d.f).focus()}
+['#iName','#iPhone'].forEach(id=>$(id).addEventListener('input',checkDup));
+$('#iErr').onclick=e=>{const b=e.target.closest('[data-goto]');if(b){const id=b.dataset.goto;$('#dItem').close();openItem(id)}};
+
+let jIdx=-1;
+function drawJobs(){
+ const box=$('#jobList'),t=nk($('#iJob').value),cat=$('#iCat').value,m=new Map();
+ S.items.forEach(i=>{if(!i.job)return;const k=nk(i.job),o=m.get(k)||{name:i.job,n:0,cats:new Set()};o.n++;o.cats.add(i.cat);m.set(k,o)});
+ const L=[...m.values()].filter(o=>!t||nk(o.name).includes(t))
+  .sort((a,b)=>(b.cats.has(cat)-a.cats.has(cat))||b.n-a.n||a.name.localeCompare(b.name,'ar')).slice(0,8);
+ jIdx=-1;
+ if(L.length===1&&nk(L[0].name)===t||!L.length&&!t){box.hidden=true;return}
+ box.innerHTML=L.length?L.map(o=>`<button type="button" data-j="${esc(o.name)}"><span>${esc(o.name)}</span><small>${o.n}</small></button>`).join(''):'<div class="acn">✨ وظيفة جديدة، ستُضاف عند الحفظ</div>';
+ box.hidden=false;
+}
+const jIn=$('#iJob'),jBox=$('#jobList');
+jIn.addEventListener('focus',drawJobs);jIn.addEventListener('input',drawJobs);
+jIn.addEventListener('blur',()=>setTimeout(()=>jBox.hidden=true,120));
+jBox.addEventListener('mousedown',e=>e.preventDefault());
+jBox.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){jIn.value=b.dataset.j;jBox.hidden=true;$('#iPhone').focus()}});
+jIn.addEventListener('keydown',e=>{
+ const bs=[...jBox.querySelectorAll('[data-j]')];
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  if(jBox.hidden)drawJobs();if(!bs.length)return;e.preventDefault();
+  jIdx=(jIdx+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;
+  bs.forEach((b,i)=>b.classList.toggle('on',i===jIdx));bs[jIdx].scrollIntoView({block:'nearest'});
+ }else if(e.key==='Enter'&&!jBox.hidden&&jIdx>=0){e.preventDefault();jIn.value=bs[jIdx].dataset.j;jBox.hidden=true}
+ else if(e.key==='Escape'&&!jBox.hidden){e.preventDefault();jBox.hidden=true}
+});
+$('#iCat').addEventListener('change',()=>{if(!jBox.hidden)drawJobs()});
+
+/* picture picker */
+function drawPic(){
+ const src=tmpImg!==undefined?tmpImg:(editId&&IMG.get(editId))||null;
+ $('#picPrev').innerHTML=src?`<img src="${src}" alt="">`:'📷';$('#picRm').hidden=!src;
+}
+$('#picBtn').onclick=()=>$('#picFile').click();
+$('#picPrev').onclick=()=>$('#picFile').click();
+$('#picRm').onclick=()=>{tmpImg=null;drawPic()};
+$('#picFile').onchange=e=>{
+ const f=e.target.files[0];e.target.value='';
+ if(!f||!/^image\//.test(f.type)||f.size>15e6){f&&toast('اختر ملف صورة أصغر من 15MB');return}
+ const fr=new FileReader();
+ fr.onerror=()=>toast('تعذّر قراءة الصورة');
+ fr.onload=()=>{
+  const im=new Image();im.onerror=()=>toast('تعذّر قراءة الصورة');
+  im.onload=()=>{
+   const n=256,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),m=Math.min(im.width,im.height);
+   x.fillStyle='#fff';x.fillRect(0,0,n,n);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,n,n);
+   tmpImg=c.toDataURL('image/jpeg',.8);drawPic();
+  };
+  im.src=fr.result;
+ };
+ fr.readAsDataURL(f);
 };
 
 /* category dialog */
@@ -416,18 +601,20 @@ $('#fCat').onsubmit=()=>{
 
 /* backup */
 $('#exp').onclick=()=>{
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(exportData())],{type:'application/json'}));
  a.download='dalili-backup.json';a.click();URL.revokeObjectURL(a.href);toast('تم تصدير النسخة الاحتياطية');
 };
 $('#imp').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{
  const f=e.target.files[0];if(!f)return;const r=new FileReader();
- r.onload=()=>{try{const d=clean(JSON.parse(r.result));
-  if(confirm('سيتم استبدال البيانات الحالية بالنسخة المستوردة. متابعة؟')){S=d;active='all';save();render();toast('تم الاستيراد')}}
+ r.onload=()=>{try{const raw=JSON.parse(r.result),d=clean(raw);
+  if(confirm('سيتم استبدال البيانات الحالية بالنسخة المستوردة. متابعة؟')){S=d;active='all';page=1;setImgs(raw.imgs);save();render();toast('تم الاستيراد')}}
   catch(_){toast('الملف غير صالح')}};
  r.readAsText(f);e.target.value='';
 };
-function toast(m){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function toast(m,undo){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;
+ if(undo){t.classList.add('act');t.style.animationDuration='5.5s';const b=document.createElement('button');b.textContent='تراجع';b.onclick=()=>{t.remove();undo()};t.appendChild(b)}
+ document.body.appendChild(t);setTimeout(()=>t.remove(),undo?5500:2400)}
 
 /* settings ui */
 const SEG=(k,o)=>`<div class="seg" data-k="${k}">`+o.map(([v,l])=>`<button type="button" data-v="${v}" class="${P[k]===v?'on':''}">${l}</button>`).join('')+'</div>';
@@ -445,12 +632,13 @@ function drawSet(){
  <section class="sec"><h4>العرض</h4><div class="sbox">
   ${ROW('شكل السجلات','بطاقات متجاورة أو قائمة طويلة',SEG('view',[['grid','▦ بطاقات'],['list','☰ قائمة']]))}
   ${ROW('الترتيب','ترتيب السجلات خارج البحث',`<select class="sin" data-sel="sort">${[['new','الأحدث أولًا'],['old','الأقدم أولًا'],['name','الاسم (أ-ي)'],['job','الوظيفة']].map(([v,l])=>`<option value="${v}" ${P.sort===v?'selected':''}>${l}</option>`).join('')}</select>`)}
+   ${ROW('عدد السجلات في الصفحة','يُقسَّم العرض إلى صفحات',`<select class="sin" data-sel="ps">${[12,24,48,96].map(v=>`<option value="${v}" ${P.ps===v?'selected':''}>${v}</option>`).join('')}</select>`)}
  </div></section>
  <section class="sec"><h4>التواصل</h4><div class="sbox">
   ${ROW('رمز الدولة للواتساب','مصر 20 · السعودية 966 · الإمارات 971',`<input class="sin" id="ccIn" dir="ltr" inputmode="numeric" maxlength="4" size="4" value="${esc(P.cc)}">`)}
  </div></section>
  <section class="sec"><h4>البيانات</h4><div class="sbox">
-  <div class="stat"><div><b>${S.items.length}</b><small>سجل</small></div><div><b>${S.cats.length}</b><small>تصنيف</small></div><div><b>${kb}</b><small>KB مستخدمة</small></div></div>
+  <div class="stat"><div><b>${S.items.length}</b><small>سجل</small></div><div><b>${S.cats.length}</b><small>تصنيف</small></div><div><b>${S.trash.length}</b><small>محذوف</small></div><div><b>${kb}</b><small>KB مستخدمة</small></div></div>
   <div class="sbtns"><button type="button" class="sbtn" data-act="exp">⬇ تصدير نسخة</button><button type="button" class="sbtn" data-act="imp">⬆ استيراد نسخة</button></div>
   <div class="sbtns" style="padding-top:0"><button type="button" class="sbtn" data-act="reset">↺ استعادة البيانات التجريبية</button><button type="button" class="sbtn dng" data-act="wipe">🗑️ حذف كل البيانات</button></div>
  </div></section>`;
@@ -466,16 +654,17 @@ $('#setBody').addEventListener('click',e=>{
   const a=t.dataset.act;
   if(a==='exp')return $('#exp').click();
   if(a==='imp')return $('#imp').click();
-  if(a==='wipe'&&confirm('سيتم حذف كل السجلات والتصنيفات نهائيًا. متابعة؟')){S={cats:[],items:[]};active='all';save();render();drawSet();toast('تم حذف كل البيانات')}
-  if(a==='reset'&&confirm('سيتم استبدال بياناتك بالبيانات التجريبية. متابعة؟')){try{localStorage.removeItem(KEY)}catch(_){}load();active='all';render();drawSet();toast('تمت الاستعادة')}
+  if(a==='wipe'&&confirm('سيتم حذف كل السجلات والتصنيفات نهائيًا. متابعة؟')){S={cats:[],items:[],trash:[]};active='all';IMG.clear();idb.clear();save();render();drawSet();toast('تم حذف كل البيانات')}
+  if(a==='reset'&&confirm('سيتم استبدال بياناتك بالبيانات التجريبية. متابعة؟')){try{localStorage.removeItem(KEY)}catch(_){}IMG.clear();idb.clear();load();active='all';page=1;render();drawSet();toast('تمت الاستعادة')}
   return;
  }else return;
- saveP();applyP();drawSet();render();
+ page=1;saveP();applyP();drawSet();render();
 });
-$('#setBody').addEventListener('change',e=>{if(e.target.dataset.sel){P[e.target.dataset.sel]=e.target.value;saveP();render()}});
+$('#setBody').addEventListener('change',e=>{if(e.target.dataset.sel){const k=e.target.dataset.sel;P[k]=k==='ps'?+e.target.value:e.target.value;page=1;saveP();render()}});
 $('#setBody').addEventListener('input',e=>{if(e.target.id==='ccIn'){P.cc=e.target.value.replace(/\D/g,'')||'20';saveP();render()}});
 
 load();render();
+idb.open().then(()=>idb.all()).then(a=>{a.forEach(([k,v])=>okImg(v)&&IMG.set(k,v));purgeTrash();render()});
 </script>
 </body>
 </html>
