@@ -183,6 +183,15 @@ label input.bad{border-color:#e11d48!important}
 .toast button{margin-inline-start:14px;font-weight:700;color:var(--acc);text-decoration:underline}
 .toast.act{pointer-events:auto}
 .stat{grid-template-columns:repeat(4,1fr)!important}
+dialog.lb{background:transparent;box-shadow:none;width:auto;max-width:94vw;overflow:visible;color:#fff;text-align:center}
+dialog.lb[open]{animation:none}
+dialog.lb::backdrop{background:rgba(8,14,30,.82)}
+.lb img{display:block;max-width:min(92vw,560px);max-height:76vh;min-width:min(70vw,300px);object-fit:contain;background:var(--card);border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.55);cursor:zoom-out;animation:zoomIn .4s cubic-bezier(.2,1.1,.4,1)}
+.lbc{margin-top:14px;display:flex;flex-direction:column;gap:2px;animation:rise .5s .1s both}
+.lbc b{font-size:20px}.lbc span{color:#c5d1ec;font-size:14px}
+.lbx{position:absolute;top:-14px;right:-6px;z-index:2;background:var(--card);color:var(--tx);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.av:has(img){cursor:zoom-in}
+@keyframes zoomIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
@@ -247,6 +256,8 @@ label input.bad{border-color:#e11d48!important}
  <label>الأيقونة<div class="emojis" id="emojis"></div></label>
  <div class="dbtn"><button type="submit" class="btn pri">إضافة التصنيف</button><button type="button" class="btn gh" data-close>إلغاء</button></div>
 </form></dialog>
+
+<dialog id="dPic" class="lb"><button class="x lbx" data-close aria-label="إغلاق">✕</button><img id="lbImg" alt=""><div class="lbc"><b id="lbName"></b><span id="lbJob"></span></div></dialog>
 
 <dialog id="dSet"><div class="set">
  <div class="sh"><h2>⚙️ الإعدادات</h2><button class="x" data-close aria-label="إغلاق">✕</button></div>
@@ -467,6 +478,8 @@ $('#nav').onclick=e=>{
  active=b.dataset.id;page=1;q='';$('#q').value='';document.body.classList.remove('open');render();$('#content').scrollTop=0;
 };
 $('#content').onclick=e=>{
+ const im=e.target.closest('.av img');
+ if(im){const cd=im.closest('.card');$('#lbImg').src=im.src;$('#lbName').textContent=cd.querySelector('h3').textContent;$('#lbJob').textContent=cd.querySelector('.job')?.textContent||'';$('#dPic').showModal();return}
  const t=e.target.closest('button');if(!t)return;
  const D=t.dataset;
  if(D.pg){page=+D.pg;render();$('#content').scrollTop=0}
@@ -484,6 +497,7 @@ $('#clr').onclick=()=>{q='';page=1;$('#q').value='';render();$('#q').focus()};
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
 $('#burger').onclick=()=>document.body.classList.add('open');
 $('#shade').onclick=()=>document.body.classList.remove('open');
+$('#lbImg').onclick=()=>$('#dPic').close();
 document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('click',e=>{if(e.target===d||e.target.hasAttribute('data-close'))d.close()})});
 
 /* item dialog */
@@ -573,7 +587,7 @@ $('#picFile').onchange=e=>{
  fr.onload=()=>{
   const im=new Image();im.onerror=()=>toast('تعذّر قراءة الصورة');
   im.onload=()=>{
-   const n=256,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),m=Math.min(im.width,im.height);
+   const n=480,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),m=Math.min(im.width,im.height);
    x.fillStyle='#fff';x.fillRect(0,0,n,n);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,n,n);
    tmpImg=c.toDataURL('image/jpeg',.8);drawPic();
   };
