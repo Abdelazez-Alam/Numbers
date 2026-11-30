@@ -58,6 +58,7 @@ async function fontFirst(req){
 self.addEventListener('fetch',e=>{
  const req=e.request;if(req.method!=='GET')return;
  const u=new URL(req.url),url=u.origin+u.pathname;
+ if(u.searchParams.has('diag'))return; // فحص التثبيت يذهب للشبكة مباشرة
  if(FONT_HOSTS.includes(u.hostname))e.respondWith(fontFirst(req));
  else if(req.mode==='navigate'){if(url===PAGE||url===PAGE+'index.html')e.respondWith(networkFirst(e,PAGE,WAIT))}
  else if(FILES.includes(url))e.respondWith(networkFirst(e,url,WAIT));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <title>دليلي – دليل الصنايعية والمحلات</title>
@@ -193,8 +193,8 @@ label input.bad{border-color:#e11d48!important}
 .pager small{flex-basis:100%;text-align:center;color:var(--mut);margin-top:6px}.pager span{color:var(--mut)}
 .card.gone .av{filter:grayscale(.55)}.card.gone .left{font-size:12.5px;color:var(--mut);margin-top:10px}
 .act .rs{background:#16a34a;color:#fff}.act .pg{background:#ffe0e6;color:#b4122f}
-.ins{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}.ins .btn{justify-content:center}.ins small{color:var(--mut);font-size:12.5px;text-align:center}
-.how{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.8}.how ol{padding-inline-start:20px;margin-top:4px}
+.ins{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}.ins .btn{justify-content:center;text-decoration:none}.ins small{color:var(--mut);font-size:12.5px;text-align:center}
+.how{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.8}.how p{color:var(--mut);margin-bottom:6px}.how .sbtn{margin-top:6px}.how b{overflow-wrap:anywhere}
 .toast.fail{background:#b4122f;width:max-content;max-width:90vw;line-height:1.7;text-align:center}
 .dmg{margin:14px 26px 0;flex-wrap:wrap}.dmg div{display:flex;gap:16px}
 .toast button{margin-inline-start:14px;font-weight:700;color:var(--acc);text-decoration:underline}
@@ -744,7 +744,7 @@ function drawSet(){
   <div class="sbtns" style="padding-top:0"><button type="button" class="sbtn" data-act="reset">↺ استعادة البيانات التجريبية</button><button type="button" class="sbtn dng" data-act="wipe">🗑️ حذف كل البيانات</button></div>
  </div></section>`;
 }
-$('#gear').onclick=()=>{showSteps=false;drawSet();$('#dSet').showModal()};
+$('#gear').onclick=()=>{diag=null;drawSet();$('#dSet').showModal()};
 $('#setBody').addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  const seg=t.closest('.seg');
@@ -755,6 +755,7 @@ $('#setBody').addEventListener('click',e=>{
   const a=t.dataset.act;
   if(a==='exp')return $('#exp').click();
   if(a==='install')return install();
+  if(a==='copy')return copyDiag();
   if(a==='keep')return keepData(true);
   if(a==='imp')return $('#imp').click();
   const swap=(next,msg)=>{const ok=replaceAll(next);if(ok){IMG.clear();idb.clear();active='all';page=1}render();drawSet();if(ok)toast(msg)};
@@ -790,34 +791,76 @@ addEventListener('pageshow',e=>{if(e.persisted){sync();redraw();reloadImgs()}});
 const canSW='serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol);
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let installEv=null,installed=false,showSteps=false,offlineReady=false,persisted=false;
+// Edge على أندرويد ينشئ اختصارًا لا تطبيقًا، فنوجّه المستخدم إلى Chrome
+const isEdgeAndroid=/EdgA\//.test(navigator.userAgent);
+const chromeLink=()=>`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+let installEv=null,installed=false,diag=null,swError='',offlineReady=false,persisted=false;
 function installBox(){
  if(isApp()||installed)return `<div class="ins"><b>✅ التطبيق مثبّت</b><small>${isApp()?'أنت تستخدمه الآن':'افتحه من أيقونته على الشاشة الرئيسية أو قائمة التطبيقات'}</small></div>`;
- return `<div class="ins"><button type="button" class="btn pri" data-act="install" aria-expanded="${showSteps}">📲 تثبيت التطبيق</button><small>يفتح كتطبيق مستقل من أيقونة على جهازك</small>${showSteps?installSteps():''}</div>`;
+ if(isEdgeAndroid&&canSW)return `<div class="ins"><a class="btn pri" href="${esc(chromeLink())}">📲 افتح في Chrome للتثبيت</a><small>Edge على أندرويد ينشئ اختصارًا فقط. قبل الانتقال صدّر بياناتك، ثم استوردها في التطبيق المثبّت.</small><small>إن لم يفتح Chrome، انسخ رابط الصفحة والصقه فيه.</small></div>`;
+ const hint=installEv?'جاهز للتثبيت':isIOS?'على آيفون: افتح الرابط في Safari، ثم زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»':'المتصفح لم يسمح بالتثبيت بعد. اضغط الزر لفحص السبب';
+ return `<div class="ins">${isIOS?'':'<button type="button" class="btn pri" data-act="install">📲 تثبيت التطبيق</button>'}<small>${hint}</small>${installEv?'':diagBox()}</div>`;
 }
-// خطوات التثبيت اليدوي عندما لا يوفّر المتصفح نافذة التثبيت
-function installSteps(){
- const li=a=>`<div class="how" role="status"><b>${a[0]}</b><ol>${a.slice(1).map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
- if(!canSW)return li(['لا يمكن التثبيت من ملف محفوظ على الجهاز','صدّر نسخة من بياناتك','ارفع ملفات التطبيق على استضافة تدعم https','افتح الرابط ثم اضغط «تثبيت التطبيق»، واستورد نسختك']);
- if(isIOS)return li(['على آيفون أو آيباد','صدّر نسخة من بياناتك أولًا','افتح الرابط في Safari','اضغط زر المشاركة (قد تجده داخل قائمة ⋯)','اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen) ثم «إضافة»','افتح التطبيق من أيقونته، واستورد نسختك إن لم تظهر بياناتك']);
- if(/android/i.test(navigator.userAgent))return li(['على أندرويد','افتح الرابط في Chrome، لا من داخل تطبيق آخر','اضغط قائمة المتصفح ⋮','اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»','إن كان مثبّتًا بالفعل فافتحه من أيقونته']);
- return li(['على الكمبيوتر','استخدم Chrome أو Edge','اضغط أيقونة التثبيت في شريط العنوان، أو ابحث عن «تثبيت» في قائمة المتصفح','إن كان مثبّتًا بالفعل فافتحه من قائمة التطبيقات']);
+function diagBox(){
+ if(!diag)return '';
+ if(diag==='run')return '<div class="how" role="status">⏳ جارٍ الفحص…</div>';
+ const bad=diag.filter(c=>!c.ok);
+ return `<div class="how" role="status">${diag.map(c=>`<div>${c.ok?'✅':'❌'} <b>${c.name}</b>${c.ok?'':`<p>${c.fix}</p>`}</div>`).join('')}
+ ${bad.length?'':'<p>ملفات التطبيق سليمة. احذف أي اختصار أو تثبيت سابق له، ثم أغلق الصفحة وافتحها، والمسها وانتظر 30 ثانية قبل الضغط. إن استمر الرفض فالسبب من المتصفح أو الجهاز.</p>'}
+ <button type="button" class="sbtn" data-act="copy">نسخ نتيجة الفحص</button></div>`;
 }
-function pwaUI(){$('#inst').hidden=!installEv||isApp();if($('#dSet').open)drawSet()}
+// يفحص ما يشترطه المتصفح للتثبيت. الطلبات بلا ملفات ارتباط، كما يراها خادم خارجي
+async function diagnose(){
+ const out=[],add=(ok,name,fix='')=>out.push({ok,name,fix});
+ const get=u=>{const x=new URL(u,location.href);x.searchParams.set('diag',Date.now());return fetch(x,{credentials:'omit',cache:'no-store'})};
+ const why=r=>r.status===401||r.status===403?'الموقع محمي بكلمة مرور أو خاص. اجعله عامًا من إعدادات الاستضافة':r.status===404?'الملف غير موجود على الاستضافة. ارفع كل الملفات والمجلدات':`الاستضافة أعادت الخطأ ${r.status}`;
+ if(!canSW){add(false,'الرابط آمن (https)','فتحت التطبيق من ملف أو من رابط http. ارفعه على استضافة وافتحه برابط يبدأ بـ https');return out}
+ add(true,'الرابط آمن (https)');
+ const ua=navigator.userAgent;
+ if(/FBAN|FBAV|FB_IAB|Instagram|; wv\)/.test(ua))add(false,'المتصفح','الصفحة مفتوحة داخل تطبيق آخر. افتح الرابط في Google Chrome');
+ else if(/android/i.test(ua)&&/Firefox|OPR|MiuiBrowser|HuaweiBrowser|UCBrowser/.test(ua))add(false,'المتصفح','جرّب Google Chrome، فالتثبيت يختلف في المتصفحات الأخرى');
+ let icons=[];
+ try{
+  const link=document.querySelector('link[rel=manifest]').href,r=await get(link);
+  if(!r.ok)add(false,'ملف التطبيق manifest.webmanifest',why(r));
+  else try{const m=await r.json();icons=m.icons.map(i=>({...i,url:new URL(i.src,link).href}));add(true,'ملف التطبيق manifest.webmanifest')}
+  catch(e){add(false,'ملف التطبيق manifest.webmanifest','الرابط يعيد صفحة بدل الملف. تأكد من رفعه ومن أن الموقع غير محمي')}
+ }catch(e){add(false,'ملف التطبيق manifest.webmanifest','تعذّر طلبه. تأكد من الاتصال بالإنترنت ومن أن الموقع عام')}
+ for(const i of icons){
+  const name='الأيقونة '+esc(i.src);
+  try{const r=await get(i.url);if(!r.ok){add(false,name,why(r));continue}
+   const img=await createImageBitmap(await r.blob());add(i.sizes===img.width+'x'+img.height,name,'مقاس الصورة لا يطابق المطلوب')}
+  catch(e){add(false,name,'ليست صورة صالحة. ارفع مجلد icons كما هو')}
+ }
+ try{
+  const r=await get('sw.js');
+  if(!r.ok)add(false,'العمل بدون إنترنت sw.js',why(r));
+  else{const reg=await navigator.serviceWorker.getRegistration();add(!!(reg&&reg.active),'العمل بدون إنترنت sw.js',swError?esc(swError):'لم يكتمل التجهيز. تأكد من رفع كل الملفات، ثم أعد فتح الصفحة وأنت متصل')}
+ }catch(e){add(false,'العمل بدون إنترنت sw.js','تعذّر طلبه. تأكد من الاتصال بالإنترنت')}
+ return out;
+}
+function copyDiag(){
+ if(!Array.isArray(diag))return;
+ const t=[location.href,navigator.userAgent,...diag.map(c=>(c.ok?'OK ':'FAIL ')+c.name+(c.ok?'':' - '+c.fix))].join('\n');
+ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('نُسخت النتيجة'),()=>toast('تعذّر النسخ. صوّر الشاشة بدلًا من ذلك',null,true));
+}
+function pwaUI(){$('#inst').hidden=!installEv||isApp()||isEdgeAndroid;if($('#dSet').open)drawSet()}
 function install(){
  const ev=installEv;
- if(!ev){showSteps=true;drawSet();return}
+ if(!ev){
+  if(diag==='run')return;
+  diag='run';drawSet();diagnose().then(r=>{diag=r;if($('#dSet').open)drawSet()});return}
  installEv=null;ev.prompt();ev.userChoice.finally(pwaUI);
 }
 function keepData(asked){
  navigator.storage?.persist?.().then(ok=>{persisted=ok;pwaUI();if(asked&&!ok)toast('لم يمنح المتصفح الحماية الآن. ثبّت التطبيق ثم أعد المحاولة',null,true)}).catch(()=>{});
 }
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;installed=false;showSteps=false;pwaUI()});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;installed=false;diag=null;pwaUI()});
 addEventListener('appinstalled',()=>{installEv=null;installed=true;keepData();pwaUI();toast('تم تثبيت التطبيق')});
 $('#inst').onclick=install;
 navigator.storage?.persisted?.().then(v=>{persisted=v;if(!v&&isApp())keepData();else pwaUI()}).catch(()=>{});
 if(canSW){
- navigator.serviceWorker.register('sw.js').catch(()=>{});
+ navigator.serviceWorker.register('sw.js').catch(e=>{swError=String(e.message||e)});
  navigator.serviceWorker.ready.then(()=>{offlineReady=true;pwaUI()});
 }
 
