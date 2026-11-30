@@ -193,6 +193,8 @@ label input.bad{border-color:#e11d48!important}
 .pager small{flex-basis:100%;text-align:center;color:var(--mut);margin-top:6px}.pager span{color:var(--mut)}
 .card.gone .av{filter:grayscale(.55)}.card.gone .left{font-size:12.5px;color:var(--mut);margin-top:10px}
 .act .rs{background:#16a34a;color:#fff}.act .pg{background:#ffe0e6;color:#b4122f}
+.ins{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}.ins .btn{justify-content:center}.ins small{color:var(--mut);font-size:12.5px;text-align:center}
+.how{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.8}.how ol{padding-inline-start:20px;margin-top:4px}
 .toast.fail{background:#b4122f;width:max-content;max-width:90vw;line-height:1.7;text-align:center}
 .dmg{margin:14px 26px 0;flex-wrap:wrap}.dmg div{display:flex;gap:16px}
 .toast button{margin-inline-start:14px;font-weight:700;color:var(--acc);text-decoration:underline}
@@ -717,6 +719,11 @@ const ACCS=['#f5a524','#2dd4bf','#fb7185','#38bdf8','#a3e635','#a78bfa'];
 function drawSet(){
  let kb='';try{kb=((localStorage.getItem(KEY)||'').length*2/1024).toFixed(1)}catch(e){}
  $('#setBody').innerHTML=`
+ <section class="sec"><h4>التطبيق</h4><div class="sbox">
+  ${installBox()}
+  ${ROW('العمل بدون إنترنت',offlineReady?'جاهز: يفتح التطبيق حتى مع انقطاع الشبكة':canSW?'جارٍ التجهيز، أو تعذّر. أعد فتح الصفحة وأنت متصل':'يتطلب فتح التطبيق من رابط https',`<span>${offlineReady?'✅':'—'}</span>`)}
+  ${ROW('حماية البيانات',persisted?'المتصفح لن يمسح بياناتك تلقائيًا لتوفير المساحة':'قد يمسح المتصفح البيانات عند ضيق المساحة. صدّر نسخة بانتظام',persisted?'<span>✅</span>':navigator.storage?.persist?'<button type="button" class="sbtn" data-act="keep">طلب الحماية</button>':'')}
+ </div></section>
  <section class="sec"><h4>المظهر</h4><div class="sbox">
   ${ROW('السمة','فاتح أو داكن أو حسب جهازك',SEG('theme',[['light','☀️ فاتح'],['dark','🌙 داكن'],['auto','🖥️ تلقائي']]))}
   ${ROW('لون التمييز','يُطبَّق على الأزرار والبحث',`<div class="sw">${ACCS.map(c=>`<button type="button" style="--c:${c}" class="${P.accent===c?'on':''}" data-acc="${c}" aria-label="${c}"></button>`).join('')}</div>`)}
@@ -731,18 +738,13 @@ function drawSet(){
  <section class="sec"><h4>التواصل</h4><div class="sbox">
   ${ROW('رمز الدولة للواتساب','مصر 20 · السعودية 966 · الإمارات 971',`<input class="sin" id="ccIn" dir="ltr" inputmode="numeric" maxlength="4" size="4" value="${esc(P.cc)}">`)}
  </div></section>
- <section class="sec"><h4>التطبيق</h4><div class="sbox">
-  ${ROW('التثبيت على الجهاز',installHint(),installEv?'<button type="button" class="sbtn" data-act="install">📲 تثبيت</button>':'')}
-  ${ROW('العمل بدون إنترنت',offlineReady?'جاهز: يفتح التطبيق حتى مع انقطاع الشبكة':canSW?'جارٍ التجهيز، أو تعذّر. أعد فتح الصفحة وأنت متصل':'يتطلب فتح التطبيق من رابط https',`<span>${offlineReady?'✅':'—'}</span>`)}
-  ${ROW('حماية البيانات',persisted?'المتصفح لن يمسح بياناتك تلقائيًا لتوفير المساحة':'قد يمسح المتصفح البيانات عند ضيق المساحة. صدّر نسخة بانتظام',persisted?'<span>✅</span>':navigator.storage?.persist?'<button type="button" class="sbtn" data-act="keep">طلب الحماية</button>':'')}
- </div></section>
  <section class="sec"><h4>البيانات</h4><div class="sbox">
   <div class="stat"><div><b>${S.items.length}</b><small>سجل</small></div><div><b>${S.cats.length}</b><small>تصنيف</small></div><div><b>${S.trash.length}</b><small>محذوف</small></div><div><b>${kb}</b><small>KB مستخدمة</small></div></div>
   <div class="sbtns"><button type="button" class="sbtn" data-act="exp">⬇ تصدير نسخة</button><button type="button" class="sbtn" data-act="imp">⬆ استيراد نسخة</button></div>
   <div class="sbtns" style="padding-top:0"><button type="button" class="sbtn" data-act="reset">↺ استعادة البيانات التجريبية</button><button type="button" class="sbtn dng" data-act="wipe">🗑️ حذف كل البيانات</button></div>
  </div></section>`;
 }
-$('#gear').onclick=()=>{drawSet();$('#dSet').showModal()};
+$('#gear').onclick=()=>{showSteps=false;drawSet();$('#dSet').showModal()};
 $('#setBody').addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  const seg=t.closest('.seg');
@@ -788,21 +790,30 @@ addEventListener('pageshow',e=>{if(e.persisted){sync();redraw();reloadImgs()}});
 const canSW='serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol);
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let installEv=null,offlineReady=false,persisted=false;
-function installHint(){
- if(isApp())return 'أنت تستخدم التطبيق المثبّت';
- if(!canSW)return 'يتطلب فتح التطبيق من رابط https';
- if(installEv)return 'أضفه إلى الشاشة الرئيسية ليفتح كتطبيق مستقل';
- if(isIOS)return 'في Safari: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية». صدّر بياناتك أولًا ثم استوردها داخل التطبيق';
- return 'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» إن ظهر الخيار';
+let installEv=null,installed=false,showSteps=false,offlineReady=false,persisted=false;
+function installBox(){
+ if(isApp()||installed)return `<div class="ins"><b>✅ التطبيق مثبّت</b><small>${isApp()?'أنت تستخدمه الآن':'افتحه من أيقونته على الشاشة الرئيسية أو قائمة التطبيقات'}</small></div>`;
+ return `<div class="ins"><button type="button" class="btn pri" data-act="install" aria-expanded="${showSteps}">📲 تثبيت التطبيق</button><small>يفتح كتطبيق مستقل من أيقونة على جهازك</small>${showSteps?installSteps():''}</div>`;
+}
+// خطوات التثبيت اليدوي عندما لا يوفّر المتصفح نافذة التثبيت
+function installSteps(){
+ const li=a=>`<div class="how" role="status"><b>${a[0]}</b><ol>${a.slice(1).map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+ if(!canSW)return li(['لا يمكن التثبيت من ملف محفوظ على الجهاز','صدّر نسخة من بياناتك','ارفع ملفات التطبيق على استضافة تدعم https','افتح الرابط ثم اضغط «تثبيت التطبيق»، واستورد نسختك']);
+ if(isIOS)return li(['على آيفون أو آيباد','صدّر نسخة من بياناتك أولًا','افتح الرابط في Safari','اضغط زر المشاركة (قد تجده داخل قائمة ⋯)','اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen) ثم «إضافة»','افتح التطبيق من أيقونته، واستورد نسختك إن لم تظهر بياناتك']);
+ if(/android/i.test(navigator.userAgent))return li(['على أندرويد','افتح الرابط في Chrome، لا من داخل تطبيق آخر','اضغط قائمة المتصفح ⋮','اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»','إن كان مثبّتًا بالفعل فافتحه من أيقونته']);
+ return li(['على الكمبيوتر','استخدم Chrome أو Edge','اضغط أيقونة التثبيت في شريط العنوان، أو ابحث عن «تثبيت» في قائمة المتصفح','إن كان مثبّتًا بالفعل فافتحه من قائمة التطبيقات']);
 }
 function pwaUI(){$('#inst').hidden=!installEv||isApp();if($('#dSet').open)drawSet()}
-function install(){const ev=installEv;if(!ev)return;installEv=null;ev.prompt();ev.userChoice.finally(pwaUI)}
+function install(){
+ const ev=installEv;
+ if(!ev){showSteps=true;drawSet();return}
+ installEv=null;ev.prompt();ev.userChoice.finally(pwaUI);
+}
 function keepData(asked){
  navigator.storage?.persist?.().then(ok=>{persisted=ok;pwaUI();if(asked&&!ok)toast('لم يمنح المتصفح الحماية الآن. ثبّت التطبيق ثم أعد المحاولة',null,true)}).catch(()=>{});
 }
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;pwaUI()});
-addEventListener('appinstalled',()=>{installEv=null;keepData();pwaUI();toast('تم تثبيت التطبيق')});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;installed=false;showSteps=false;pwaUI()});
+addEventListener('appinstalled',()=>{installEv=null;installed=true;keepData();pwaUI();toast('تم تثبيت التطبيق')});
 $('#inst').onclick=install;
 navigator.storage?.persisted?.().then(v=>{persisted=v;if(!v&&isApp())keepData();else pwaUI()}).catch(()=>{});
 if(canSW){
