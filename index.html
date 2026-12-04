@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-86usWMwS6591H95SoDuwb397mJvBtolgceiuiE+YhXU='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7o7s0VO0TjbqYLvNO2MJF3NeCcZfJ/nqYnUKN3MiFLo='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <title>دليلي – دليل الصنايعية والمحلات</title>
@@ -177,6 +177,14 @@ label textarea{resize:vertical;min-height:70px}
 .err button{font-weight:700;text-decoration:underline;white-space:nowrap}
 html[data-theme=dark] .err{background:#3a1822;color:#ffb3c0}
 label input.bad{border-color:#e11d48!important}
+.phs{display:flex;flex-direction:column;gap:6px}.phl{font-size:14px;font-weight:700}
+.phr{display:flex;gap:8px;align-items:center}
+.ph-in{flex:1;min-width:0;border:2px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--soft);font-size:16px;direction:ltr;text-align:right;transition:.2s}
+.ph-in:focus{outline:0;border-color:var(--acc);background:var(--card)}
+.ph-in.bad{border-color:#e11d48}
+.phx{width:40px;height:40px;flex:none;border-radius:12px;background:var(--soft2)}
+#addPh{align-self:flex-start}
+a.row.ph{color:var(--tx);text-decoration:none}
 @keyframes shake{20%,60%{transform:translateX(7px)}40%,80%{transform:translateX(-7px)}}
 .av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
 .pic{display:flex;gap:14px;align-items:center}
@@ -260,7 +268,7 @@ dialog.lb::backdrop{background:rgba(8,14,30,.82)}
   <label>التصنيف<select id="iCat" required></select></label>
   <label class="ac">الوظيفة / النشاط<input id="iJob" maxlength="40" autocomplete="off" placeholder="اكتب أو اختر من المسجّلة"><div class="aclist" id="jobList" hidden></div></label>
  </div>
- <label>رقم الهاتف<input id="iPhone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></label>
+ <div class="phs"><span class="phl">أرقام الهاتف</span><div id="phones"></div><button type="button" class="sbtn" id="addPh">＋ رقم آخر</button></div>
  <label>العنوان<input id="iAddr" maxlength="120" placeholder="المنطقة، الشارع، علامة مميزة"></label>
  <label>ملاحظات<textarea id="iNote" maxlength="300" placeholder="مواعيد العمل، التقييم، السعر…"></textarea></label>
  <div class="err" id="iErr" hidden></div>
@@ -345,8 +353,8 @@ function purgeTrash(){
 function restoreItem(id){
  sync();
  const t=S.trash.find(x=>x.id===id);if(!t){render();return}
- const n=nk(t.name),ph=phKey(t.phone);
- const d=S.items.find(i=>nk(i.name)===n||(ph&&phKey(i.phone)===ph));
+ const n=nk(t.name),ps=(t.phones||[]).map(p=>phKey(p)).filter(Boolean);
+ const d=S.items.find(i=>nk(i.name)===n||(i.phones||[]).some(p=>ps.includes(phKey(p))));
  if(d){toast(`لا يمكن الاستعادة: الاسم أو الرقم مسجّل في “${d.name}”`);return}
  if(!S.cats.some(c=>c.id===t.cat))S.cats.push({id:t.cat,name:t.cn||'تصنيف',icon:t.ci||'📌',color:t.cc||COLORS[S.cats.length%COLORS.length]});
  const{at,cn,ci,cc,...it}=t;S.items.unshift(it);S.trash=S.trash.filter(x=>x.id!==id);
@@ -379,7 +387,7 @@ function renderTrash(){
   const left=Math.max(0,TRASH_DAYS-Math.floor((Date.now()-it.at)/864e5));
   return `<article class="card gone" style="--c:${esc(it.cc||'#64748b')};animation-delay:${Math.min(i,14)*55}ms">
    <div class="ch"><div class="av">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:esc(it.ci||'📌')}</div><div><h3>${esc(it.name)}</h3>${it.job?`<span class="job">${esc(it.job)}</span>`:''}</div></div>
-   ${it.phone?`<div class="row ph"><span>${esc(it.phone)}</span><i>📞</i></div>`:''}
+   ${(it.phones||[]).map(p=>`<div class="row ph"><span>${esc(p)}</span><i>📞</i></div>`).join('')}
    <div class="left">⏳ يُحذف نهائيًا بعد ${left} يوم · ${esc(it.ci||'')} ${esc(it.cn||'')}</div>
    <div class="act"><button class="rs" data-restore="${esc(it.id)}">↩ استعادة</button><button class="pg" data-purge="${esc(it.id)}">حذف نهائي</button></div>
   </article>`}).join('')+'</div>'+pager(total);
@@ -391,7 +399,8 @@ const RES=['all','fav','trash'];
 function clean(d){
  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.items))throw new Error('bad data');
  const ids=new Set(),seen=new Set(),icon=v=>str(v,8).replace(/[<>&"'`]/g,'')||'📌',col=(v,i)=>/^#[0-9a-f]{6}$/i.test(v)?v:COLORS[i%COLORS.length];
- const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',job:str(x.job,40),phone:lat(str(x.phone,30)),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0});
+ const phs=x=>(Array.isArray(x.phones)?x.phones:[x.phone]).filter(p=>typeof p==='string').map(p=>lat(p.trim()).slice(0,30)).filter(Boolean).slice(0,PH_MAX);
+ const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',job:str(x.job,40),phones:phs(x),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0});
  const cats=d.cats.filter(c=>c&&okId(c.id)&&!RES.includes(c.id)&&!ids.has(c.id)&&ids.add(c.id)).slice(0,200).map((c,i)=>({id:c.id,name:str(c.name,30)||'تصنيف',icon:icon(c.icon),color:col(c.color,i)}));
  const items=d.items.filter(x=>x&&okId(x.id)&&ids.has(x.cat)&&!seen.has(x.id)&&seen.add(x.id)).slice(0,20000).map(fields);
  const trash=(Array.isArray(d.trash)?d.trash:[]).filter(x=>x&&okId(x.id)&&okId(x.cat)&&!RES.includes(x.cat)&&!seen.has(x.id)&&seen.add(x.id)).slice(0,5000)
@@ -408,7 +417,7 @@ function demo(){
   {name:'سوبر ماركت النور',cat:c('سوبر ماركت'),job:'مواد غذائية',phone:'0223456789',addr:'ميدان الساعة',note:'توصيل مجاني للطلبات الكبيرة',fav:0},
   {name:'مطعم الأصيل',cat:c('مطاعم'),job:'مشويات',phone:'01098765432',addr:'شارع النيل',note:'',fav:1},
   {name:'كافيه ركن البن',cat:c('كافيهات'),job:'قهوة مختصة',phone:'01511122233',addr:'الدور الأول، مول السلام',note:'',fav:0}
- ].map(x=>({...x,id:uid()}));
+ ].map(({phone,...x})=>({...x,phones:[phone],id:uid()}));
  return{cats,items,trash:[]};
 }
 // يقرأ التخزين إن تغيّر (من هذا التبويب أو غيره) قبل أي تعديل
@@ -462,11 +471,16 @@ const catOf=id=>S.cats.find(c=>c.id===id)||{name:'',icon:'📌',color:'#64748b'}
 function search(text){
  const toks=norm(text).split(/\s+/).filter(Boolean);
  return S.items.map(it=>{
-  const f=[[norm(it.name),5],[norm(it.job),4],[norm(catOf(it.cat).name),3],[norm(it.addr),2],[norm(it.note),1],[(it.phone||'').replace(/\D/g,''),3]];
+  const f=[[norm(it.name),5],[norm(it.job),4],[norm(catOf(it.cat).name),3],[norm(it.addr),2],[norm(it.note),1]];
+  const pk=(it.phones||[]).map(p=>[p.replace(/\D/g,''),phKey(p)]);
   let score=0;
   for(const t of toks){
    let hit=0;
    for(const[v,w]of f)if(v.includes(t))hit=Math.max(hit,w);
+   // الرقم: يُقارن بصيغته كما كُتبت وبصيغته الدولية، فيطابق +20 و010 و0020 معًا
+   const td=/^[\d+]+$/.test(t)?t.replace(/\D/g,''):'';
+   const tk=td.length>=4?phKey(t):'';
+   if(!hit&&td.length>=4&&pk.some(([d,k])=>d.includes(td)||k.includes(td)||(tk&&k.includes(tk))))hit=3;
    if(!hit&&t.length>=4)for(const[v,w]of f)if(v.split(/\s+/).some(x=>x.length>=3&&lev(x,t)<=1))hit=Math.max(hit,w/2);
    if(!hit)return null;score+=hit;
   }
@@ -513,15 +527,15 @@ function renderList(){
   h+=q.trim()?`<div class="empty"><div class="big">🔎</div><h3>لا توجد نتائج</h3><p>جرّب كلمة أقصر أو ابحث بجزء من الاسم أو الرقم.</p></div>`
    :`<div class="empty"><div class="big">📭</div><h3>لا يوجد سجلات هنا بعد</h3><p>أضف أول صنايعي أو محل في هذا التصنيف.</p><button class="btn pri" data-add>＋ إضافة سجل</button></div>`;
  }else h+=`<div class="grid ${P.view==='list'?'list':''}">`+view.map((it,i)=>{
-  const c=catOf(it.cat),ph=(it.phone||'').replace(/[^\d+]/g,''),wa=ph.replace(/^\+/,'').replace(/^0/,P.cc);
+  const c=catOf(it.cat),p0=it.phones[0]||'',ph=p0.replace(/[^\d+]/g,''),wa=phKey(p0);
   return `<article class="card" style="--c:${c.color};animation-delay:${Math.min(i,14)*55}ms">
    <button class="fav ${it.fav?'on':''}" data-fav="${it.id}" aria-label="مفضلة">${it.fav?'★':'☆'}</button>
    <div class="ch"><div class="av">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:c.icon}</div><div><h3>${hl(it.name)}</h3>${it.job?`<span class="job">${hl(it.job)}</span>`:''}</div></div>
-   ${it.phone?`<div class="row ph"><span>${hl(it.phone)}</span><i>📞</i></div>`:''}
+   ${it.phones.map(p=>{const t=p.replace(/[^\d+]/g,'');const inner=`<span>${hl(p)}</span><i>📞</i>`;return t?`<a class="row ph" href="tel:${t}">${inner}</a>`:`<div class="row ph">${inner}</div>`}).join('')}
    ${it.addr?`<div class="row"><i>📍</i><span>${hl(it.addr)}</span></div>`:''}
    ${it.note?`<div class="row note"><i>📝</i><span>${hl(it.note)}</span></div>`:''}
    ${q.trim()?`<div class="cb">${c.icon} ${esc(c.name)}</div>`:''}
-   <div class="act">${ph?`<a class="call" href="tel:${ph}">اتصال</a><a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">واتساب</a>`:''}
+   <div class="act">${ph?`<a class="call" href="tel:${ph}">اتصال</a>`:''}${wa?`<a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">واتساب</a>`:''}
     <button class="ico" data-edit="${it.id}" title="تعديل">✏️</button><button class="ico rm" data-rm="${it.id}" title="حذف">🗑️</button></div>
   </article>`}).join('')+'</div>'+pager(total);
  $('#content').innerHTML=h;
@@ -571,7 +585,7 @@ function openItem(id){
  $('#tItem').textContent=id?'تعديل السجل':'إضافة جديدة';
  fillCats();
  $('#iCat').value=it.cat||(S.cats.some(c=>c.id===active)?active:S.cats[0].id);
- $('#iName').value=it.name||'';$('#iJob').value=it.job||'';$('#iPhone').value=it.phone||'';$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';checkDup();$('#jobList').hidden=true;tmpImg=undefined;drawPic();
+ $('#iName').value=it.name||'';$('#iJob').value=it.job||'';drawPhones(it.phones||[]);$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';checkDup();$('#jobList').hidden=true;tmpImg=undefined;drawPic();
  $('#dItem').showModal();$('#iName').focus();
 }
 const fillCats=()=>{$('#iCat').innerHTML=S.cats.map(c=>`<option value="${c.id}">${c.icon} ${esc(c.name)}</option>`).join('')};
@@ -585,7 +599,7 @@ $('#fItem').onsubmit=e=>{
  if(!S.cats.some(c=>c.id===$('#iCat').value)){
   e.preventDefault();fillCats();render();formErr('حُذف التصنيف المختار من تبويب آخر. راجع التصنيف ثم احفظ.');return}
  const d=checkDup();if(d){e.preventDefault();shakeErr(d);return}
- const v={name:$('#iName').value.trim(),cat:$('#iCat').value,job:$('#iJob').value.trim(),phone:lat($('#iPhone').value.trim()),addr:$('#iAddr').value.trim(),note:$('#iNote').value.trim()};
+ const v={name:$('#iName').value.trim(),cat:$('#iCat').value,job:$('#iJob').value.trim(),phones:uniqPh(readPhones()),addr:$('#iAddr').value.trim(),note:$('#iNote').value.trim()};
  const jx=S.items.find(i=>i.job&&i.id!==editId&&nk(i.job)===nk(v.job));if(jx)v.job=jx.job;
  const sid=editId||uid();
  if(editId)Object.assign(S.items.find(i=>i.id===editId),v);
@@ -609,23 +623,34 @@ const phKey=v=>{
  }
  return d.startsWith(cc+'0')?cc+d.slice(cc.length+1):d;
 };
+/* أرقام متعددة للسجل الواحد */
+const PH_MAX=8;
+const phInputs=()=>[...document.querySelectorAll('#phones .ph-in')];
+const readPhones=()=>phInputs().map(i=>lat(i.value.trim())).filter(Boolean);
+const uniqPh=a=>{const s=new Set();return a.filter(p=>{const k=phKey(p)||p;if(s.has(k))return false;s.add(k);return true}).slice(0,PH_MAX)};
+function phRow(v=''){const d=document.createElement('div');d.className='phr';d.innerHTML=`<input class="ph-in" type="tel" inputmode="tel" dir="ltr" maxlength="30" placeholder="01xxxxxxxxx" aria-label="رقم الهاتف" value="${esc(v)}"><button type="button" class="x phx" aria-label="حذف الرقم">✕</button>`;return d}
+function syncPh(){$('#addPh').hidden=phInputs().length>=PH_MAX}
+function drawPhones(list){const b=$('#phones');b.innerHTML='';(list.length?list:['']).forEach(v=>b.appendChild(phRow(v)));syncPh()}
+$('#addPh').onclick=()=>{const r=phRow();$('#phones').appendChild(r);syncPh();r.querySelector('input').focus()};
+$('#phones').addEventListener('click',e=>{const b=e.target.closest('.phx');if(!b)return;const row=b.parentElement;if($('#phones').children.length>1)row.remove();else row.querySelector('input').value='';syncPh();checkDup()});
 function dup(){
- const name=nk($('#iName').value),ph=phKey($('#iPhone').value);
+ const name=nk($('#iName').value),ins=phInputs(),pk=ins.map(i=>phKey(i.value));
  for(const it of S.items){
   if(it.id===editId)continue;
-  if(name&&nk(it.name)===name)return{f:'iName',it,msg:'هذا الاسم مسجّل بالفعل'};
-  if(ph&&phKey(it.phone)===ph)return{f:'iPhone',it,msg:'هذا الرقم مسجّل بالفعل'};
+  if(name&&nk(it.name)===name)return{f:$('#iName'),it,msg:'هذا الاسم مسجّل بالفعل'};
+  const k=pk.findIndex(x=>x&&(it.phones||[]).some(p=>phKey(p)===x));
+  if(k>-1)return{f:ins[k],it,msg:'هذا الرقم مسجّل بالفعل'};
  }
  return null;
 }
 function checkDup(){
  const d=dup(),er=$('#iErr');
- $('#iName').classList.toggle('bad',d?.f==='iName');$('#iPhone').classList.toggle('bad',d?.f==='iPhone');
+ $('#iName').classList.toggle('bad',d?.f===$('#iName'));phInputs().forEach(i=>i.classList.toggle('bad',d?.f===i));
  if(d){const c=catOf(d.it.cat);er.innerHTML=`<span>⚠️ ${d.msg}: <b>${esc(d.it.name)}</b> (${esc(c.icon)} ${esc(c.name)})</span><button type="button" data-goto="${esc(d.it.id)}">فتح السجل</button>`}
  er.hidden=!d;return d;
 }
-function shakeErr(d){const e=$('#iErr');e.style.animation='none';void e.offsetWidth;e.style.animation='';$('#'+d.f).focus()}
-['#iName','#iPhone'].forEach(id=>$(id).addEventListener('input',checkDup));
+function shakeErr(d){const e=$('#iErr');e.style.animation='none';void e.offsetWidth;e.style.animation='';d.f.focus()}
+$('#iName').addEventListener('input',checkDup);$('#phones').addEventListener('input',checkDup);
 $('#iErr').onclick=e=>{const b=e.target.closest('[data-goto]');if(b){const id=b.dataset.goto;$('#dItem').close();openItem(id)}};
 
 let jIdx=-1;
@@ -643,7 +668,7 @@ const jIn=$('#iJob'),jBox=$('#jobList');
 jIn.addEventListener('focus',drawJobs);jIn.addEventListener('input',drawJobs);
 jIn.addEventListener('blur',()=>setTimeout(()=>jBox.hidden=true,120));
 jBox.addEventListener('mousedown',e=>e.preventDefault());
-jBox.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){jIn.value=b.dataset.j;jBox.hidden=true;$('#iPhone').focus()}});
+jBox.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){jIn.value=b.dataset.j;jBox.hidden=true;phInputs()[0]?.focus()}});
 jIn.addEventListener('keydown',e=>{
  const bs=[...jBox.querySelectorAll('[data-j]')];
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
@@ -780,7 +805,7 @@ $('#setBody').addEventListener('input',e=>{if(e.target.id==='ccIn'){P.cc=e.targe
 $('#dmg').onclick=e=>{
  const a=e.target.dataset.dmg;
  if(a==='get'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([damaged],{type:'text/plain'}));l.download='dalili-damaged-data.txt';l.click();URL.revokeObjectURL(l.href)}
- if(a==='new'&&confirm('ستُمسح البيانات التالفة نهائيًا. هل نزّلت نسخة منها؟ متابعة؟')){replaceAll({...demo(),items:[]});render()}
+ if(a==='new'&&confirm('ستُمسح البيانات التالفة نهائيًا. هل نزّلت نسخة منها؟ متابعة؟')){if(replaceAll({...demo(),items:[]})){IMG.clear();idb.clear()}render()}
 };
 
 /* مزامنة التبويبات المفتوحة */
@@ -874,7 +899,11 @@ if(canSW){
 }
 
 load();render();
-idb.open().then(()=>idb.all()).then(a=>{a.forEach(([k,v])=>okImg(v)&&IMG.set(k,v));purgeTrash();render()});
+idb.open().then(()=>idb.all()).then(a=>{
+ // صور السجلات المحذوفة نهائيًا من زمن سابق تُحذف من التخزين
+ const live=new Set([...S.items,...S.trash].map(i=>i.id));
+ a.forEach(([k,v])=>{if(!live.has(k))idb.del(k);else okImg(v)&&IMG.set(k,v)});
+ purgeTrash();render()});
 </script>
 </body>
 </html>
