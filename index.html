@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rbRGDpVSUtNvhRpTq3JBtklEoW+iRQxu6gCs4zd/coI='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C5EuIFrXD/137h6RlRFqZgYQcIR3E2kDxWeGbsaDI2A='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <title>دليلي – دليل الصنايعية والمحلات</title>
@@ -172,6 +172,8 @@ label textarea{resize:vertical;min-height:70px}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--line);text-align:center}
 .stat b{display:block;font-size:22px;font-weight:800}.stat small{color:var(--mut);font-size:12.5px}
 .grid.list{grid-template-columns:1fr}
+.grid.min .row:not(.ph),.grid.min .cb,.grid.min .meta,.grid.min .act .wa{display:none}
+.grid.min .card{padding:10px 14px}.grid.min .act{margin-top:8px}.grid.min .act a,.grid.min .act button{height:38px}.grid.min .row.ph{margin-top:2px}
 @keyframes fadeX{to{opacity:1}}
 [hidden]{display:none!important}
 .ac{position:relative}
@@ -264,6 +266,7 @@ dialog.lb::backdrop{background:rgba(8,14,30,.82)}
 #asBody{display:flex;flex-direction:column;padding:8px 16px 16px}
 #asBody button{padding:16px 6px;text-align:right;font-size:17px;font-weight:700;border-bottom:1px solid var(--line)}
 #asBody button:last-child{border:0}#asBody .dg{color:#e11d48}
+.asr{display:flex;justify-content:center;gap:4px;padding:8px 0 4px}.asr button{font-size:30px;line-height:1;width:52px;height:46px;color:var(--line);background:transparent;display:grid;place-items:center;justify-content:center;padding:0}.asr button.on{color:var(--acc)}.asr button:active{transform:scale(.85)}
 .ash{padding:6px 6px 12px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--line)}.ash small{color:var(--mut)}
 @media(max-width:860px){
  html,body{height:100dvh}
@@ -690,7 +693,7 @@ function renderList(){
  if(!list.length){
   h+=q.trim()?`<div class="empty"><div class="big">🔎</div><h3>لا توجد نتائج</h3><p>جرّب كلمة أقصر أو ابحث بجزء من الاسم أو الرقم.</p></div>`
    :`<div class="empty"><div class="big">📭</div><h3>لا يوجد سجلات هنا بعد</h3><p>أضف أول صنايعي أو محل في هذا التصنيف.</p><button class="btn pri" data-add>＋ إضافة سجل</button></div>`;
- }else h+=`<div class="grid ${P.view==='list'?'list':''}">`+view.map((it,i)=>{
+ }else h+=`<div class="grid ${P.view==='list'?'list':P.view==='min'?'list min':''}">`+view.map((it,i)=>{
   const c=catOf(it.cat),p0=it.phones[0]||'',ph=p0.replace(/[^\d+]/g,''),wa=phKey(p0),rt=it.rate||0;
   const pill=it.job||(!showCat&&c.parent&&active!==it.cat?c.name:'');
   return `<div class="swp" data-id="${it.id}"><div class="swbg">${ph?`<a class="swb c" href="tel:${ph}" aria-label="اتصال">📞</a>`:''}<button class="swb d" data-rm="${it.id}" aria-label="حذف">🗑️</button></div><article class="card" data-id="${it.id}" style="--c:${c.color};animation-delay:${Math.min(i,14)*55}ms">
@@ -1127,6 +1130,7 @@ $('#addCat2').onclick=()=>{document.body.classList.remove('open');openCat()};
 function openAct(id){
  const it=S.items.find(i=>i.id===id);if(!it)return;
  $('#asBody').innerHTML=`<div class="ash"><b>${esc(it.name)}</b><small>${esc(catPath(catOf(it.cat)))}</small></div>
+ <div class="asr" role="group" aria-label="التقييم">${[1,2,3,4,5].map(n=>`<button type="button" class="${n<=(it.rate||0)?'on':''}" data-ac="rate" data-n="${n}" data-id="${it.id}" aria-label="تقييم ${n} من 5">★</button>`).join('')}</div>
  <button type="button" data-ac="edit" data-id="${it.id}">✏️ تعديل</button>
  <button type="button" data-ac="fav" data-id="${it.id}">${it.fav?'★ إزالة من المفضلة':'☆ إضافة للمفضلة'}</button>
  <button type="button" data-ac="share" data-id="${it.id}">📤 مشاركة</button>
@@ -1136,6 +1140,7 @@ function openAct(id){
 $('#asBody').onclick=e=>{
  const b=e.target.closest('[data-ac]');if(!b)return;const id=b.dataset.id,a=b.dataset.ac;$('#dAct').close();
  if(a==='edit')openItem(id);
+ else if(a==='rate'){sync();const it=S.items.find(i=>i.id===id);if(it){const n=+b.dataset.n;it.rate=it.rate===n?0:n;save()}render()}
  else if(a==='share'){const it=S.items.find(i=>i.id===id);if(it)shareItem(it)}
  else if(a==='fav'){sync();const it=S.items.find(i=>i.id===id);if(it){it.fav=it.fav?0:1;save()}render()}
  else if(a==='rm'){sync();const it=S.items.find(i=>i.id===id);if(!it){render();return}trashItem(it);const ok=save();render();if(ok)toast('نُقل إلى المحذوفات',()=>restoreItem(it.id))}
@@ -1181,7 +1186,7 @@ function drawSet(){
   ${ROW('الحركات','تأثيرات الانتقال والظهور',`<button type="button" class="tog ${P.anim==='on'?'on':''}" data-tog role="switch" aria-checked="${P.anim==='on'}"></button>`)}
  </div></section>
  <section class="sec"><h4>العرض</h4><div class="sbox">
-  ${ROW('شكل السجلات','بطاقات متجاورة أو قائمة طويلة',SEG('view',[['grid','▦ بطاقات'],['list','☰ قائمة']]))}
+  ${ROW('شكل السجلات','بطاقات متجاورة أو قائمة طويلة',SEG('view',[['grid','▦ بطاقات'],['list','☰ قائمة'],['min','▤ مضغوط']]))}
   ${ROW('الترتيب','ترتيب السجلات خارج البحث',`<select class="sin" data-sel="sort">${[['new','الأحدث أولًا'],['old','الأقدم أولًا'],['name','الاسم (أ-ي)'],['job','التصنيف'],['rate','الأعلى تقييمًا'],['last','آخر تواصل']].map(([v,l])=>`<option value="${v}" ${P.sort===v?'selected':''}>${l}</option>`).join('')}</select>`)}
    ${ROW('عدد السجلات في الصفحة','يُقسَّم العرض إلى صفحات',`<select class="sin" data-sel="ps">${[12,24,48,96].map(v=>`<option value="${v}" ${P.ps===v?'selected':''}>${v}</option>`).join('')}</select>`)}
  </div></section>
