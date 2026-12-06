@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CvvePEUPd5eYDMUn66GUL0FqRFzklPRiayuAE2ZQo/c='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rbRGDpVSUtNvhRpTq3JBtklEoW+iRQxu6gCs4zd/coI='; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <title>دليلي – دليل الصنايعية والمحلات</title>
@@ -193,7 +193,8 @@ label input.bad{border-color:#e11d48!important}
 .phx{width:40px;height:40px;flex:none;border-radius:12px;background:var(--soft2)}
 #addPh{align-self:flex-start}
 a.row.ph{color:var(--tx);text-decoration:none}
-.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:-6px 0 18px}
+.fbar{display:flex;gap:8px;align-items:center;margin:-6px 0 12px;flex-wrap:wrap}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
 .filters label{flex-direction:row;align-items:center;gap:6px;font-weight:600;font-size:13.5px;color:var(--mut)}.filters .sin{max-width:46vw}
 #iStars{align-items:center;gap:4px;justify-content:flex-end}#iStars .st{font-size:30px}
 .rowx{display:flex;align-items:center;gap:2px}.rowx .nav-i{flex:1;min-width:0}
@@ -281,28 +282,35 @@ dialog.lb::backdrop{background:rgba(8,14,30,.82)}
  .search input{height:50px;border-radius:16px}
  .search kbd{display:none}
  .search .mic{left:10px;width:34px;height:34px}.search.has .mic{left:46px}
- .content{padding:16px 14px calc(108px + env(safe-area-inset-bottom))}
+ .content{padding:16px 14px calc(124px + env(safe-area-inset-bottom))}
  .top h2{font-size:23px}
  #tips{margin:12px 14px 0}
  .chips,.filters{flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px;padding-inline:14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
  .chips::-webkit-scrollbar,.filters::-webkit-scrollbar{display:none}
  .chip{flex:none;padding:9px 15px}
  .filters label,.filters .chip{flex:none}.filters .sin{max-width:none}
- .grid{grid-template-columns:1fr;gap:14px}
- .card{padding:16px;border-radius:20px}
+ .grid{grid-template-columns:1fr;gap:10px}
+ .card{padding:12px 14px;border-radius:18px}
+ .ch{gap:10px}.av{width:44px;height:44px;font-size:22px;border-radius:13px}.card h3{font-size:16.5px}
+ .row{margin-top:6px;font-size:13.5px}
+ .row:not(.ph) span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+ .cb{margin-top:6px}
+ .meta{margin-top:6px;min-height:0}.meta.e{display:none}.stars.z{display:none}
+ .st{font-size:18px}
  .card:hover{transform:none;box-shadow:none}
- .row.ph{padding:6px 0;font-size:17px}
- .act{margin-top:14px}
- .act a,.act button{height:46px;font-size:15px;border-radius:13px}
+ .row.ph{padding:2px 0;font-size:16px}
+ .act{margin-top:10px}
+ .act a,.act button{height:42px;font-size:14.5px;border-radius:12px}
  .act .ico:not(.more){display:none}
  .act .more{display:grid!important}
- .st{padding:6px 3px}
+ .st{padding:4px 3px}
  .btn:active,.chip:active,.act a:active,.act button:active,.nav-i:active{transform:scale(.96)}
  .swp>.card{touch-action:pan-y}
  .swbg{display:flex}
  .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
  #bnav{display:flex;position:fixed;inset:auto 0 0 0;z-index:20;align-items:flex-end;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:var(--hdr);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,33,61,.08)}
  #bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;color:var(--mut);font-size:11.5px;font-weight:700;transition:color .2s,transform .15s;min-height:50px}
+ #bnav{transition:transform .32s cubic-bezier(.2,.8,.2,1)}#bnav.hide{transform:translateY(150%)}
  #bnav button:active{transform:scale(.9)}
  #bnav .bi{font-size:22px;line-height:1;transition:transform .3s cubic-bezier(.2,1.4,.4,1)}
  #bnav button.on{color:var(--tx)}
@@ -407,7 +415,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let S={cats:[],items:[],trash:[]},active='all',q='',pickEmoji=EMOJIS[0],editId=null,page=1,tmpImg;
 // seen: آخر نص قُرئ من التخزين · base: آخر حالة سليمة للرجوع إليها · damaged: نص تعذّرت قراءته
 let seen=null,base=null,damaged=null;
-let areaF='',rateF=0,formRate=0,editCatId=null,pickColor=COLORS[0];
+let filtOpen=false,areaF='',rateF=0,formRate=0,editCatId=null,pickColor=COLORS[0];
 const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
@@ -675,7 +683,8 @@ function renderList(){
  h+=chips||'<div style="height:18px"></div>';
  if(base.length){
   const ao=[...new Set([...areas,...(areaF?[areaF]:[])])];
-  h+=`<div class="filters">${ao.length?`<label>📍 المنطقة<select class="sin" id="areaSel"><option value="">الكل</option>${ao.map(a=>`<option value="${esc(a)}" ${areaF&&ckey(a)===ckey(areaF)?'selected':''}>${esc(a)} (${base.filter(i=>i.area&&ckey(i.area)===ckey(a)).length})</option>`).join('')}</select></label>`:''}<label>⭐ التقييم<select class="sin" id="rateSel">${[[0,'الكل'],[3,'3 نجوم فأكثر'],[4,'4 نجوم فأكثر'],[5,'5 نجوم']].map(([v,l])=>`<option value="${v}" ${rateF===v?'selected':''}>${l}</option>`).join('')}</select></label>${areaF||rateF?'<button type="button" class="chip" data-clearf>✕ إلغاء الفلاتر</button>':''}</div>`;
+  const nf=(areaF?1:0)+(rateF?1:0);
+  h+=`<div class="fbar"><button type="button" class="chip ${nf||filtOpen?'on':''}" data-ftog aria-expanded="${filtOpen}">🎚️ تصفية${nf?' ('+nf+')':''}</button>${nf?'<button type="button" class="chip" data-clearf>✕ إلغاء الفلاتر</button>':''}</div>${filtOpen?`<div class="filters">${ao.length?`<label>📍 المنطقة<select class="sin" id="areaSel"><option value="">الكل</option>${ao.map(a=>`<option value="${esc(a)}" ${areaF&&ckey(a)===ckey(areaF)?'selected':''}>${esc(a)} (${base.filter(i=>i.area&&ckey(i.area)===ckey(a)).length})</option>`).join('')}</select></label>`:''}<label>⭐ التقييم<select class="sin" id="rateSel">${[[0,'الكل'],[3,'3 نجوم فأكثر'],[4,'4 نجوم فأكثر'],[5,'5 نجوم']].map(([v,l])=>`<option value="${v}" ${rateF===v?'selected':''}>${l}</option>`).join('')}</select></label></div>`:''}`;
  }
  const showCat=q.trim()||active==='all'||active==='fav';
  if(!list.length){
@@ -691,7 +700,7 @@ function renderList(){
    ${it.area||it.addr?`<div class="row"><i>📍</i><span>${[it.area&&hl(it.area),it.addr&&hl(it.addr)].filter(Boolean).join(' · ')}</span></div>`:''}
    ${it.note?`<div class="row note"><i>📝</i><span>${hl(it.note)}</span></div>`:''}
    ${showCat?`<div class="cb">${esc(c.icon)} ${esc(catPath(c))}</div>`:''}
-   <div class="meta"><span class="stars">${[1,2,3,4,5].map(n=>`<button type="button" class="st ${n<=rt?'on':''}" data-rate="${n}" data-id="${it.id}" aria-label="تقييم ${n} من 5">★</button>`).join('')}</span>${it.last?`<small>آخر تواصل: ${ago(it.last)}</small>`:''}</div>
+   <div class="meta ${rt||it.last?'':'e'}"><span class="stars ${rt?'':'z'}">${[1,2,3,4,5].map(n=>`<button type="button" class="st ${n<=rt?'on':''}" data-rate="${n}" data-id="${it.id}" aria-label="تقييم ${n} من 5">★</button>`).join('')}</span>${it.last?`<small>آخر تواصل: ${ago(it.last)}</small>`:''}</div>
    <div class="act">${ph?`<a class="call" href="tel:${ph}">اتصال</a>`:''}${wa?`<a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">واتساب</a>`:''}
     <button class="ico more" data-more="${it.id}" aria-label="المزيد">⋯</button><button class="ico" data-share="${it.id}" title="مشاركة" aria-label="مشاركة">📤</button><button class="ico" data-edit="${it.id}" title="تعديل">✏️</button><button class="ico rm" data-rm="${it.id}" title="حذف">🗑️</button></div>
   </article></div>`}).join('')+'</div>'+pager(total);
@@ -751,6 +760,7 @@ $('#content').onclick=e=>{
  else if(D.cat){active=D.cat;openTree(D.cat);page=1;render();$('#content').scrollTop=0}
  else if(D.addsub)openCat(D.addsub)
  else if(D.editcat)openCat('',D.editcat)
+ else if(D.ftog!==undefined){filtOpen=!filtOpen;render()}
  else if(D.clearf!==undefined){areaF='';rateF=0;page=1;render()}
  else if(D.add!==undefined)openItem();
  else if(D.fav){sync();const it=S.items.find(i=>i.id===D.fav);if(it){it.fav=it.fav?0:1;save()}render()}
@@ -1096,6 +1106,7 @@ function renderBn(){
   b.classList.toggle('on',on);
  });
 }
+{let ly=0;const c=$('#content'),bn=$('#bnav');c.addEventListener('scroll',()=>{const y=c.scrollTop,d=y-ly;if(Math.abs(d)<10)return;bn.classList.toggle('hide',d>0&&y>140);ly=y},{passive:true})}
 $('#bnav').onclick=e=>{
  const b=e.target.closest('[data-bn]');if(!b)return;const k=b.dataset.bn;
  if(k==='all'||k==='fav'){active=k;page=1;q='';$('#q').value='';render();$('#content').scrollTop=0}
