@@ -315,3 +315,5 @@ dialog.lb::backdrop{background:rgba(8,14,30,.82)}
  #asBody{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.csug{margin:-4px 0 12px;display:grid;gap:6px;font-size:13.5px}.csug small{color:var(--mut)}.csug .sg{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.csug .sg span{font-weight:600}

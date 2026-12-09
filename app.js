@@ -17,7 +17,7 @@ const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
 const PKEY='dalili_settings_v1';
-const VER='2026.12.07';
+const VER='2026.12.09';
 let P={theme:'auto',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20',ps:24,remind:true,lb:0,since:0,snz:0,open:[]};
 try{Object.assign(P,JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){}
 if(!/^#[0-9a-f]{6}$/i.test(P.accent))P.accent='#f5a524';
@@ -194,8 +194,10 @@ function lev(a,b){
  return p[n];
 }
 const catOf=id=>S.cats.find(c=>c.id===id)||{name:'',icon:'📌',color:'#64748b'};
-const subsOf=id=>S.cats.filter(c=>c.parent===id);
-const topCats=()=>S.cats.filter(c=>!c.parent);
+const byName=(a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true});
+const subsOf=id=>S.cats.filter(c=>c.parent===id).sort(byName);
+const topCats=()=>S.cats.filter(c=>!c.parent).sort(byName);
+const catsSorted=()=>topCats().flatMap(c=>[c,...subsOf(c.id)]);
 const catIds=id=>{const c=S.cats.find(x=>x.id===id);return c&&!c.parent?[id,...subsOf(id).map(x=>x.id)]:[id]};
 const catCount=id=>{const s=new Set(catIds(id));return S.items.filter(i=>s.has(i.cat)).length};
 const catPath=c=>{const p=c.parent&&S.cats.find(x=>x.id===c.parent);return p?p.name+' › '+c.name:c.name};
@@ -486,9 +488,24 @@ $('#iErr').onclick=e=>{const b=e.target.closest('[data-goto]');if(b){const id=b.
 // مفتاح موحّد لمقارنة أسماء التصنيفات: بلا تشكيل ولا «ال» ولا مسافات
 const ckey=s=>nk(s).replace(/(^|\s)ال/g,'$1').replace(/\s+/g,'');
 // متشابهان بفارق حرف أو حرفين (لا متطابقان): سبّاك/سباكة، كهربائي/كهربجي
+// جذر مبسّط: يحذف اللواحق الشائعة (ة/ي/ين/ون/ات) فيتطابق سباك/سباكة/سباكين
+const stem=k=>{for(const f of['ين','ون','ات','ي','ه'])if(k.length-f.length>=3&&k.endsWith(f))return k.slice(0,-f.length);return k};
+// مرادفات مهن شائعة لا يلتقطها فارق الحروف
+const SYN=new Map();
+[['سباك','سباكة','مواسيرجي','فني سباكة'],['كهربائي','كهرباء','كهربجي','فني كهرباء'],['نقاش','دهان','نقاشة','دهانات'],['نجار','نجارة'],['حداد','حدادة'],
+ ['ميكانيكي','ميكانيكا','ميكانيكي سيارات'],['تكييف','مكيفات','فني تكييف','مكيف'],['مبيض','محارة','مبيض محارة','محار'],['ألومنيوم','المونيوم','ألوميتال'],
+ ['منجد','تنجيد'],['سمكري','سمكرة'],['دش','ستلايت','فني دش'],['غسالات','فني غسالات','صيانة غسالات']].forEach((g,i)=>g.forEach(w=>SYN.set(ckey(w),i)));
 function similar(a,b){
  const x=ckey(a),y=ckey(b),n=Math.min(x.length,y.length),m=Math.max(x.length,y.length);
- return x!==y&&n>=4&&lev(x,y)<=(m>=8?2:1);
+ if(x===y)return false;
+ if(SYN.has(x)&&SYN.get(x)===SYN.get(y))return true;
+ if(n>=3&&stem(x)===stem(y))return true;
+ return n>=4&&lev(x,y)<=(m>=8?2:1);
+}
+// أقرب تصنيفات لاسم يُكتب الآن في كل المستويات (تطابق/تشابه/احتواء)
+function catMatches(name,skipId){
+ const k=ckey(name);if(k.length<2)return[];
+ return catsSorted().filter(c=>c.id!==skipId&&(ckey(c.name)===k||similar(c.name,name)||(k.length>=3&&(ckey(c.name).includes(k)||k.includes(ckey(c.name))&&ckey(c.name).length>=3)))).slice(0,3);
 }
 
 /* picture picker */
@@ -530,7 +547,7 @@ function openCat(par='',edit=''){
  const opts=c&&subsOf(c.id).length?[]:topCats().filter(x=>!c||x.id!==c.id);
  $('#cPar').innerHTML='<option value="">— تصنيف رئيسي —</option>'+opts.map(x=>`<option value="${x.id}">${esc(x.icon)} ${esc(x.name)}</option>`).join('');
  $('#cPar').value=c?(c.parent||''):(opts.some(x=>x.id===par)?par:'');
- syncColW();$('#dCat').removeAttribute('data-dirty');$('#dCat').showModal();$('#cName').focus();
+ drawSug();syncColW();$('#dCat').removeAttribute('data-dirty');$('#dCat').showModal();$('#cName').focus();
 }
 function drawEmojis(){
  $('#emojis').innerHTML=EMOJIS.map(e=>`<button type="button" class="${e===pickEmoji?'on':''}" data-e="${e}">${e}</button>`).join('');
@@ -550,6 +567,8 @@ $('#fCat').onsubmit=e=>{
   if(par&&(par===c.id||subsOf(c.id).length)){e.preventDefault();toast('لا يمكن جعل تصنيف له فروع تصنيفًا فرعيًا',null,true);return}
   const dc=S.cats.find(x=>x.id!==c.id&&(x.parent||'')===par&&ckey(x.name)===ckey(name));
   if(dc){e.preventDefault();toast(`يوجد تصنيف بنفس الاسم: “${dc.name}”. لدمجهما استخدم «تنظيم التصنيفات» من الإعدادات`,null,true);return}
+  const sm=S.cats.find(x=>x.id!==c.id&&x.id!==c.parent&&x.parent!==c.id&&(ckey(x.name)===ckey(name)||similar(x.name,name)));
+  if(sm&&!confirm(`يوجد تصنيف مشابه: “${catPath(sm)}”.\nموافق = متابعة الحفظ بهذا الاسم.\nإلغاء = تعديل الاسم (أو ادمجهما من «تنظيم التصنيفات»).`)){e.preventDefault();return}
   c.name=name.slice(0,30);c.icon=pickEmoji;
   if(par)c.parent=par;else delete c.parent;
   c.color=pc?pc.color:pickColor;
@@ -558,18 +577,32 @@ $('#fCat').onsubmit=e=>{
   if(!save()){e.preventDefault();render();return}
   toast('تم تعديل التصنيف');openTree(c.id);render();return;
  }
- const sibs=S.cats.filter(c=>(c.parent||'')===par);
- let ex=sibs.find(c=>ckey(c.name)===ckey(name));
- if(!ex){const sm=sibs.find(c=>similar(c.name,name));if(sm&&confirm(`يوجد تصنيف مشابه: “${sm.name}”.\nموافق = استخدامه بدل إنشاء تصنيف مكرر.\nإلغاء = إنشاء “${name}” كتصنيف مستقل.`))ex=sm}
+ let ex=S.cats.find(c=>(c.parent||'')===par&&ckey(c.name)===ckey(name));
+ if(!ex){const sm=S.cats.find(c=>c.id!==par&&(ckey(c.name)===ckey(name)||similar(c.name,name)));if(sm&&confirm(`يوجد تصنيف مشابه: “${catPath(sm)}”.\nموافق = استخدامه بدل إنشاء تصنيف مكرر.\nإلغاء = إنشاء “${name}” كتصنيف مستقل.`))ex=sm}
  const c=ex||{id:uid(),name,icon:pickEmoji,color:pc?pc.color:pickColor,...(par?{parent:par}:{})};
  if(!ex){
   if(S.cats.length>=200){e.preventDefault();toast('وصلت للحد الأقصى للتصنيفات (200)',null,true);return}
   S.cats.push(c);if(!save()){e.preventDefault();render();return}
  }
  toast(ex?'هذا التصنيف موجود بالفعل':'تمت إضافة التصنيف');
+ afterCat(c);
+};
+function afterCat(c){
  if($('#dItem').open){fillCats();$('#iCat').value=c.id;openTree(c.id);render()}
  else{active=c.id;openTree(c.id);q='';$('#q').value='';render()}
-};
+}
+// اقتراحات حية أثناء كتابة اسم التصنيف
+function drawSug(){
+ const box=$('#cSug'),v=$('#cName').value.trim(),m=v?catMatches(v,editCatId):[];
+ box.hidden=!m.length;
+ box.innerHTML=m.length?'<small>تصنيفات قريبة موجودة، هل تقصد أحدها؟</small>'+m.map(c=>`<div class="sg"><span>${esc(c.icon)} ${esc(catPath(c))}</span>${editCatId?'':`<button type="button" class="sbtn" data-use="${c.id}">استخدمه</button>`}</div>`).join(''):'';
+}
+$('#cName').addEventListener('input',drawSug);
+$('#cSug').addEventListener('click',e=>{
+ const b=e.target.closest('[data-use]');if(!b)return;
+ const c=S.cats.find(x=>x.id===b.dataset.use);if(!c)return;
+ $('#dCat').close();toast('تم اختيار التصنيف الموجود');afterCat(c);
+});
 
 /* backup */
 function download(name,text,type='application/json'){
@@ -639,9 +672,12 @@ function jobGroups(){
  return gs;
 }
 function similarPairs(){
- const o=[],g=new Map();
- S.cats.forEach(c=>{const k=c.parent||'';if(!g.has(k))g.set(k,[]);g.get(k).push(c)});
- g.forEach(L=>{for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(ckey(L[i].name)===ckey(L[j].name)||similar(L[i].name,L[j].name))o.push([L[i],L[j]])});
+ const o=[],L=catsSorted();
+ for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
+  const a=L[i],b=L[j];
+  if(a.parent===b.id||b.parent===a.id)continue;
+  if(ckey(a.name)===ckey(b.name)||similar(a.name,b.name))o.push([a,b]);
+ }
  return o;
 }
 function mergeCats(fromId,intoId){
@@ -659,7 +695,7 @@ function mergeCats(fromId,intoId){
 }
 function drawOrg(){
  orgGroups=jobGroups();const pairs=similarPairs();
- const opts=S.cats.map(c=>`<option value="${c.id}">${esc(c.icon)} ${esc(catPath(c))}</option>`).join('');
+ const opts=catsSorted().map(c=>`<option value="${c.id}">${esc(c.icon)} ${esc(catPath(c))}</option>`).join('');
  $('#orgBody').innerHTML=
  `<section class="sec"><h4>مهن نصية قديمة ← تصنيفات فرعية</h4><div class="sbox">${orgGroups.length?orgGroups.map((g,i)=>{const t=catOf(g.top);return `<div class="orow"><span>${esc(t.icon)} ${esc(t.name)} ›</span><input class="sin" data-gi="${i}" maxlength="30" value="${esc(g.name)}" aria-label="اسم التصنيف الفرعي"><small>${g.ids.length} سجل${g.vars.size>1?' · يُدمج: '+[...g.vars].map(esc).join('، '):''}</small></div>`}).join('')+'<div class="sbtns"><button type="button" class="sbtn" data-org="apply">تحويل الكل</button></div>':'<div class="srow"><small>لا توجد مهن نصية قديمة ✅</small></div>'}</div></section>
  <section class="sec"><h4>تصنيفات متشابهة قد تكون مكررة</h4><div class="sbox">${pairs.length?pairs.map(([a,b])=>`<div class="orow"><span>${esc(catPath(a))} ≈ ${esc(catPath(b))}</span><div class="sbtns" style="padding:0"><button type="button" class="sbtn" data-org="merge" data-from="${a.id}" data-into="${b.id}">دمج في «${esc(b.name)}»</button><button type="button" class="sbtn" data-org="merge" data-from="${b.id}" data-into="${a.id}">دمج في «${esc(a.name)}»</button></div></div>`).join(''):'<div class="srow"><small>لا توجد تصنيفات متشابهة ✅</small></div>'}</div></section>
