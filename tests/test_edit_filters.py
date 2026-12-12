@@ -74,12 +74,12 @@ try:
   # import gz after wiping
   pg.click('#gear');pg.click('[data-act=wipe]');pg.wait_for_timeout(300);pg.keyboard.press('Escape')
   check('wiped',pg.evaluate("S.items.length")==0)
-  pg.set_input_files('#file',path);pg.wait_for_timeout(800)
+  pg.set_input_files('#file',path);pg.wait_for_timeout(500);pg.click('#iReplace');pg.wait_for_timeout(800)
   check('import gz restores',pg.evaluate("S.items.length")==len(data['items']))
   # import plain json still works
   open('/tmp/plain.json','w',encoding='utf-8').write(json.dumps(data))
   pg.click('#gear');pg.click('[data-act=wipe]');pg.wait_for_timeout(300);pg.keyboard.press('Escape')
-  pg.set_input_files('#file','/tmp/plain.json');pg.wait_for_timeout(800)
+  pg.set_input_files('#file','/tmp/plain.json');pg.wait_for_timeout(500);pg.click('#iReplace');pg.wait_for_timeout(800)
   check('import plain restores',pg.evaluate("S.items.length")==len(data['items']))
   # bad file
   open('/tmp/bad.gz','wb').write(b'\x1f\x8bgarbage');pg.set_input_files('#file','/tmp/bad.gz');pg.wait_for_timeout(500)

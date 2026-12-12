@@ -17,7 +17,9 @@ const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
 const PKEY='dalili_settings_v1';
-const VER='2026.12.09';
+const VER='2026.12.12';
+// نقاط ربط لوحة الإدارة (admin.js يملؤها): سجل النشاط، النسخ التلقائية، التحديد الجماعي
+const ADM={selMode:false,sel:new Set(),ids:[],log(){},snap(){},bar(){},track(){},toggle(){},open(){},importFlow:null};
 let P={theme:'auto',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20',ps:24,remind:true,lb:0,since:0,snz:0,open:[]};
 try{Object.assign(P,JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){}
 if(!/^#[0-9a-f]{6}$/i.test(P.accent))P.accent='#f5a524';
@@ -162,13 +164,14 @@ function load(){
 }
 // عند الفشل تعود البيانات لآخر حالة محفوظة حتى لا تعرض الشاشة ما لم يُحفظ
 function save(){
- if(damaged===null)try{const r=JSON.stringify(S);localStorage.setItem(KEY,r);seen=base=r;return true}catch(e){}
+ if(damaged===null)try{const r=JSON.stringify(S),prev=base;localStorage.setItem(KEY,r);seen=base=r;try{if(prev&&prev!==r)ADM.log(prev,S)}catch(e){}return true}catch(e){}
  if(base!==null)S=clean(JSON.parse(base));
  toast(damaged===null?'تعذّر الحفظ: مساحة المتصفح ممتلئة أو التخزين محظور. لم يُطبَّق آخر تغيير.':'الحفظ متوقف لأن البيانات المخزنة تالفة. راجع التنبيه أعلى الصفحة.',null,true);
  return false;
 }
 // استبدال كل البيانات بطلب صريح من المستخدم (استيراد، مسح، بيانات تجريبية)
 function replaceAll(next){
+ try{ADM.snap('قبل الاستبدال')}catch(e){}
  const was=damaged;damaged=null;S=next;
  if(save())return true;
  damaged=was;return false;
@@ -270,6 +273,8 @@ function renderList(){
   else if(P.sort==='last')list=[...list].sort((a,b)=>(b.last||0)-(a.last||0)||L(a.name,b.name));
   else if(P.sort==='old')list=[...list].reverse();
  }
+
+ ADM.track(active+'|'+q);ADM.ids=list.map(i=>i.id);
  const total=list.length,pages=Math.max(1,Math.ceil(total/P.ps));if(page>pages)page=pages;
  const view=list.slice((page-1)*P.ps,page*P.ps);
  let h=`<div class="top"><h2>${active!=='all'&&!q.trim()&&active!=='fav'?esc(title):title}</h2><span>${sub} ${list.length} سجل</span></div>`;
@@ -284,16 +289,17 @@ function renderList(){
  if(base.length){
   const ao=[...new Set([...areas,...(areaF?[areaF]:[])])];
   const nf=(areaF?1:0)+(rateF?1:0);
-  h+=`<div class="fbar"><button type="button" class="chip ${nf||filtOpen?'on':''}" data-ftog aria-expanded="${filtOpen}">🎚️ تصفية${nf?' ('+nf+')':''}</button>${nf?'<button type="button" class="chip" data-clearf>✕ إلغاء الفلاتر</button>':''}</div>${filtOpen?`<div class="filters">${ao.length?`<label>📍 المنطقة<select class="sin" id="areaSel"><option value="">الكل</option>${ao.map(a=>`<option value="${esc(a)}" ${areaF&&ckey(a)===ckey(areaF)?'selected':''}>${esc(a)} (${base.filter(i=>i.area&&ckey(i.area)===ckey(a)).length})</option>`).join('')}</select></label>`:''}<label>⭐ التقييم<select class="sin" id="rateSel">${[[0,'الكل'],[3,'3 نجوم فأكثر'],[4,'4 نجوم فأكثر'],[5,'5 نجوم']].map(([v,l])=>`<option value="${v}" ${rateF===v?'selected':''}>${l}</option>`).join('')}</select></label></div>`:''}`;
+  h+=`<div class="fbar"><button type="button" class="chip ${ADM.selMode?'on':''}" data-seltog>☑️ تحديد</button><button type="button" class="chip ${nf||filtOpen?'on':''}" data-ftog aria-expanded="${filtOpen}">🎚️ تصفية${nf?' ('+nf+')':''}</button>${nf?'<button type="button" class="chip" data-clearf>✕ إلغاء الفلاتر</button>':''}</div>${filtOpen?`<div class="filters">${ao.length?`<label>📍 المنطقة<select class="sin" id="areaSel"><option value="">الكل</option>${ao.map(a=>`<option value="${esc(a)}" ${areaF&&ckey(a)===ckey(areaF)?'selected':''}>${esc(a)} (${base.filter(i=>i.area&&ckey(i.area)===ckey(a)).length})</option>`).join('')}</select></label>`:''}<label>⭐ التقييم<select class="sin" id="rateSel">${[[0,'الكل'],[3,'3 نجوم فأكثر'],[4,'4 نجوم فأكثر'],[5,'5 نجوم']].map(([v,l])=>`<option value="${v}" ${rateF===v?'selected':''}>${l}</option>`).join('')}</select></label></div>`:''}`;
  }
  const showCat=q.trim()||active==='all'||active==='fav';
  if(!list.length){
   h+=q.trim()?`<div class="empty"><div class="big">🔎</div><h3>لا توجد نتائج</h3><p>جرّب كلمة أقصر أو ابحث بجزء من الاسم أو الرقم.</p></div>`
    :`<div class="empty"><div class="big">📭</div><h3>لا يوجد سجلات هنا بعد</h3><p>أضف أول صنايعي أو محل في هذا التصنيف.</p><button class="btn pri" data-add>＋ إضافة سجل</button></div>`;
- }else h+=`<div class="grid ${P.view==='list'?'list':P.view==='min'?'list min':''}">`+view.map((it,i)=>{
+ }else h+=`<div class="grid ${P.view==='list'?'list':P.view==='min'?'list min':''}${ADM.selMode?' selm':''}">`+view.map((it,i)=>{
   const c=catOf(it.cat),p0=it.phones[0]||'',ph=p0.replace(/[^\d+]/g,''),wa=phKey(p0),rt=it.rate||0;
   const pill=it.job||(!showCat&&c.parent&&active!==it.cat?c.name:'');
-  return `<div class="swp" data-id="${it.id}"><div class="swbg">${ph?`<a class="swb c" href="tel:${ph}" aria-label="اتصال">📞</a>`:''}<button class="swb d" data-rm="${it.id}" aria-label="حذف">🗑️</button></div><article class="card" data-id="${it.id}" style="--c:${c.color};animation-delay:${Math.min(i,14)*55}ms">
+  return `<div class="swp" data-id="${it.id}"><div class="swbg">${ph?`<a class="swb c" href="tel:${ph}" aria-label="اتصال">📞</a>`:''}<button class="swb d" data-rm="${it.id}" aria-label="حذف">🗑️</button></div><article class="card${ADM.sel.has(it.id)?' sel':''}" data-id="${it.id}" style="--c:${c.color};animation-delay:${Math.min(i,14)*55}ms">
+   ${ADM.selMode?`<label class="selbox"><input type="checkbox" data-sel="${it.id}" ${ADM.sel.has(it.id)?'checked':''} aria-label="تحديد ${esc(it.name)}"></label>`:''}
    <button class="fav ${it.fav?'on':''}" data-fav="${it.id}" aria-label="مفضلة" aria-pressed="${it.fav?'true':'false'}">${it.fav?'★':'☆'}</button>
    <div class="ch"><div class="av">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:esc(c.icon)}</div><div><h3>${hl(it.name)}</h3>${pill?`<span class="job">${hl(pill)}</span>`:''}</div></div>
    ${it.phones.map(p=>{const t=p.replace(/[^\d+]/g,'');const inner=`<span>${hl(p)}</span><i>📞</i>`;return t?`<a class="row ph" href="tel:${t}">${inner}</a>`:`<div class="row ph">${inner}</div>`}).join('')}
@@ -308,7 +314,7 @@ function renderList(){
 }
 const render=()=>{
  if(!['all','fav','trash'].includes(active)&&!S.cats.some(c=>c.id===active))active='all';
- renderNav();renderList();renderTips();renderBn();$('#sbox').classList.toggle('has',!!q);$('#dmg').hidden=damaged===null;
+ renderNav();renderList();renderTips();renderBn();$('#sbox').classList.toggle('has',!!q);$('#dmg').hidden=damaged===null;ADM.bar();
 };
 
 /* events */
@@ -323,6 +329,7 @@ function deleteCat(id){
   }
  }else if(!confirm(`حذف تصنيف “${c.name}”${own?` ونقل ${own} سجل إلى المحذوفات`:''}؟`))return;
  sync();if(!S.cats.some(x=>x.id===id)){render();return}
+ ADM.snap('قبل حذف تصنيف');
  const kill=new Set(keep?[id]:all);
  if(keep)subsOf(id).forEach(k=>delete k.parent);
  const n=S.items.filter(i=>kill.has(i.cat)).length;
@@ -346,6 +353,7 @@ $('#nav').onclick=e=>{
  active=b.dataset.id;openTree(active);page=1;q='';$('#q').value='';document.body.classList.remove('open');render();$('#content').scrollTop=0;
 };
 $('#content').onclick=e=>{
+ if(ADM.selMode){const cd=e.target.closest('.card');if(cd){e.preventDefault();ADM.toggle(cd.dataset.id);return}}
  const im=e.target.closest('.av img');
  if(im){const cd=im.closest('.card');$('#lbImg').src=im.src;$('#lbName').textContent=cd.querySelector('h3').textContent;$('#lbJob').textContent=cd.querySelector('.job')?.textContent||'';$('#dPic').showModal();return}
  // الضغط على اتصال أو واتساب أو الرقم يسجّل «آخر تواصل»
@@ -360,6 +368,7 @@ $('#content').onclick=e=>{
  else if(D.cat){active=D.cat;openTree(D.cat);page=1;render();$('#content').scrollTop=0}
  else if(D.addsub)openCat(D.addsub)
  else if(D.editcat)openCat('',D.editcat)
+ else if(D.seltog!==undefined){ADM.selMode=!ADM.selMode;if(!ADM.selMode)ADM.sel.clear();render()}
  else if(D.ftog!==undefined){filtOpen=!filtOpen;render()}
  else if(D.clearf!==undefined){areaF='';rateF=0;page=1;render()}
  else if(D.add!==undefined)openItem();
@@ -631,6 +640,7 @@ $('#file').onchange=e=>{
  const f=e.target.files[0];if(!f)return;const r=new FileReader();
  r.onload=async()=>{try{
   const u=new Uint8Array(r.result),raw=JSON.parse(u[0]===0x1f&&u[1]===0x8b?await gunzip(r.result):new TextDecoder().decode(u)),d=clean(raw);
+  if(ADM.importFlow){ADM.importFlow(d,raw);return}
   sync();const cur=S.items.length,curC=S.cats.length;
   if(!confirm(`سيتم استبدال ${cur} سجل و${curC} تصنيف حاليًا بـ${d.items.length} سجل و${d.cats.length} تصنيف من الملف.\n\nستُنزَّل أولًا نسخة من بياناتك الحالية. متابعة؟`))return;
   if(cur||curC){const b=await backupFile('dalili-before-import');download(b.name,b.data,b.type)}
@@ -685,6 +695,7 @@ function mergeCats(fromId,intoId){
  const f=S.cats.find(c=>c.id===fromId),t=S.cats.find(c=>c.id===intoId);
  if(!f||!t||f===t){toast('اختر تصنيفين مختلفين',null,false,true);return false}
  if(t.parent===f.id){toast('لا يمكن دمج تصنيف في أحد فروعه',null,false,true);return false}
+ ADM.snap('قبل دمج التصنيفات');
  const kids=subsOf(f.id);
  if(kids.length&&t.parent){toast('لا يمكن دمج تصنيف له فروع داخل تصنيف فرعي',null,false,true);return false}
  S.items.forEach(i=>{if(i.cat===f.id)i.cat=t.id});
@@ -783,6 +794,7 @@ $('#asBody').onclick=e=>{
  const move=(el,v,anim)=>{el.style.transition=anim?'transform .25s cubic-bezier(.2,.8,.2,1)':'none';el.style.transform=v?`translateX(${v}px)`:''};
  const root=$('#content');
  root.addEventListener('touchstart',e=>{
+  if(ADM.selMode)return;
   const c=e.target.closest('.swp>.card');
   if(open&&c!==open){move(open,0,true);open=null}
   if(!c||e.touches.length!==1){cd=null;return}
@@ -829,7 +841,7 @@ function drawSet(){
  <section class="sec"><h4>البيانات</h4><div class="sbox">
   <div class="stat"><div><b>${S.items.length}</b><small>سجل</small></div><div><b>${S.cats.length}</b><small>تصنيف</small></div><div><b>${S.trash.length}</b><small>محذوف</small></div><div><b>${kb}</b><small>KB مستخدمة</small></div></div>
   ${ROW('تذكير النسخ الاحتياطي',`آخر نسخة: ${P.lb?ago(P.lb):'لم تُحفظ بعد'} · تنبيه أسبوعي`,`<button type="button" class="tog ${P.remind?'on':''}" data-remind role="switch" aria-checked="${P.remind}"></button>`)}
-  <div class="sbtns"><button type="button" class="sbtn" data-act="exp">⬇ تصدير نسخة</button><button type="button" class="sbtn" data-act="imp">⬆ استيراد نسخة</button><button type="button" class="sbtn" data-act="org">🧹 تنظيم التصنيفات</button><button type="button" class="sbtn" data-act="vcf">📇 تصدير جهات الاتصال</button></div>
+  <div class="sbtns"><button type="button" class="sbtn" data-act="exp">⬇ تصدير نسخة</button><button type="button" class="sbtn" data-act="imp">⬆ استيراد نسخة</button><button type="button" class="sbtn" data-act="admin">🛡️ لوحة الإدارة</button><button type="button" class="sbtn" data-act="org">🧹 تنظيم التصنيفات</button><button type="button" class="sbtn" data-act="vcf">📇 تصدير جهات الاتصال</button></div>
   <div class="sbtns" style="padding-top:0"><button type="button" class="sbtn" data-act="reset">↺ استعادة البيانات التجريبية</button><button type="button" class="sbtn dng" data-act="wipe">🗑️ حذف كل البيانات</button></div>
  </div></section>`;
 }
@@ -848,6 +860,7 @@ $('#setBody').addEventListener('click',e=>{
   if(a==='copy')return copyDiag();
   if(a==='keep')return keepData(true);
   if(a==='imp')return $('#imp').click();
+  if(a==='admin'){$('#dSet').close();return ADM.open()}
   if(a==='org'){$('#dSet').close();return openOrg()}
   if(a==='vcf'){if(!S.items.length)return toast('لا توجد سجلات للتصدير',null,false,true);download('dalili-contacts.vcf',vcf(S.items),'text/vcard;charset=utf-8');return toast('تم تصدير جهات الاتصال',null,false,true)}
   const swap=(next,msg)=>{const ok=replaceAll(next);if(ok){IMG.clear();idb.clear();active='all';page=1}render();drawSet();if(ok)toast(msg)};
@@ -969,3 +982,5 @@ idb.open().then(()=>idb.all()).then(a=>{
  const live=new Set([...S.items,...S.trash].map(i=>i.id));
  a.forEach(([k,v])=>{if(!live.has(k))idb.del(k);else okImg(v)&&IMG.set(k,v)});
  purgeTrash();render()});
+
+$('#ver').textContent='الإصدار '+VER;

@@ -38,7 +38,7 @@ jobs:
       - name: Build site folder (without tests)
         run: |
           mkdir _site
-          cp index.html style.css app.js sw.js manifest.webmanifest _site/
+          cp index.html style.css app.js admin.js sw.js manifest.webmanifest _site/
           cp -r icons _site/icons
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

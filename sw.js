@@ -1,9 +1,9 @@
 // دليلي – العمل بدون إنترنت
 // الصفحة تُجلب من الشبكة أولًا (فتصل التحديثات تلقائيًا) وتُخدم من النسخة المحفوظة عند انقطاعها أو بطئها.
 // غيّر رقم الإصدار فقط إذا تغيّرت قائمة FILES أو الأيقونات.
-const SHELL='dalili-shell-v2',WAIT=3000;
+const SHELL='dalili-shell-v3',WAIT=3000;
 const PAGE=new URL('./',self.location).href;
-const FILES=['style.css','app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-48.png'].map(f=>new URL(f,PAGE).href);
+const FILES=['style.css','app.js','admin.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png','icons/favicon-48.png'].map(f=>new URL(f,PAGE).href);
 
 async function fresh(url){
  const r=await fetch(url,{cache:'no-cache'});

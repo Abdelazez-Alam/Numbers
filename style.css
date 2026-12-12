@@ -317,3 +317,19 @@ dialog.lb::backdrop{background:rgba(8,14,30,.82)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .csug{margin:-4px 0 12px;display:grid;gap:6px;font-size:13.5px}.csug small{color:var(--mut)}.csug .sg{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.csug .sg span{font-weight:600}
+
+/* لوحة الإدارة والتحديد الجماعي */
+.ver{text-align:center;color:#8fa0c4;font-size:12px;padding-top:10px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:0 24px 12px}.tabs button{padding:8px 14px;border-radius:10px;background:var(--soft2);white-space:nowrap;font-weight:700;font-size:14px}.tabs button.on{background:var(--acc);color:#2b1c00}
+#dAdm{width:min(760px,96vw)}#dAdm h2 small{font-size:12px;color:var(--mut);font-weight:600;margin-inline-start:8px}
+#dImp .btn{flex:1;justify-content:center}#dImp .dbtn{flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}.tile b{display:block;font-size:22px}.tile small{color:var(--mut)}
+.bar{display:grid;grid-template-columns:minmax(80px,140px) 1fr 32px;gap:8px;align-items:center;font-size:13.5px;margin:7px 0}.bar .t{height:10px;background:var(--soft2);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px;background:var(--acc)}.bar b{text-align:left}
+.mut{color:var(--mut);font-size:13.5px;line-height:1.7}
+.selbox{position:absolute;inset-block-start:12px;inset-inline-start:12px;z-index:3;width:30px;height:30px;display:grid;place-items:center}.selbox input{width:24px;height:24px;accent-color:var(--acc)}
+.grid.selm .card{padding-inline-start:52px;cursor:pointer}.grid.selm .card a,.grid.selm .card button{pointer-events:none}.grid.selm .swbg{display:none}
+.card.sel{outline:3px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+#bulk{position:fixed;z-index:40;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;translate:-50% 0;width:min(760px,94vw);background:var(--ink);color:#fff;border-radius:18px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 14px 40px rgba(10,20,50,.45)}
+#bulk[hidden]{display:none}#bulk b{padding:0 6px}#bulk button{padding:9px 12px;border-radius:11px;background:#ffffff1f;color:#fff;font-weight:700;font-size:13.5px}#bulk button:disabled{opacity:.4}#bulk .dng{background:#e11d48}
+body.selm .content{padding-bottom:150px}
+@media(max-width:860px){.ver{color:var(--mut)}.tiles{grid-template-columns:repeat(2,1fr)}.tabs{padding:0 16px 12px}}

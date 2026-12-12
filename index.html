@@ -23,6 +23,7 @@
  <nav id="nav"></nav>
  <button type="button" class="inst" id="inst" hidden>📲 تثبيت التطبيق</button>
  <div class="foot"><button id="exp">⬇ تصدير</button><button id="imp">⬆ استيراد</button><input type="file" id="file" accept=".json,.gz,application/json,application/gzip" hidden></div>
+ <div class="ver" id="ver"></div>
 </aside>
 <div class="shade" id="shade"></div>
 <main>
@@ -86,6 +87,28 @@
  <div class="sb" id="orgBody"></div>
 </div></dialog>
 
+<div id="bulk" hidden role="toolbar" aria-label="التحديد الجماعي"></div>
+
+<dialog id="dAdm" aria-label="لوحة الإدارة"><div class="set">
+ <div class="sh"><h2>🛡️ لوحة الإدارة <small id="admVer"></small></h2><button class="x" data-close aria-label="إغلاق">✕</button></div>
+ <div class="tabs" id="admTabs" role="tablist"></div>
+ <div class="sb" id="admBody"></div>
+</div></dialog>
+
+<dialog id="dBulk" aria-label="تحرير جماعي"><form method="dialog" id="fBulk">
+ <h2 id="bTitle"></h2>
+ <label id="bCatW">التصنيف الجديد<select id="bCat"></select></label>
+ <label id="bAreaW">المنطقة (اتركها فارغة لمسحها)<input id="bArea" list="areaList" maxlength="40" placeholder="مثال: المعادي"></label>
+ <div class="dbtn"><button type="submit" class="btn pri">تطبيق</button><button type="button" class="btn gh" data-close>إلغاء</button></div>
+</form></dialog>
+
+<dialog id="dImp" aria-label="استيراد نسخة"><div class="set">
+ <div class="sh"><h2>⬆ استيراد نسخة</h2></div>
+ <div class="sb" id="impBody"></div>
+ <div class="dbtn" style="padding:0 24px 24px"><button type="button" class="btn pri" id="iMerge">دمج</button><button type="button" class="btn" id="iReplace">استبدال الكل</button><button type="button" class="btn gh" id="iCancel">إلغاء</button></div>
+</div></dialog>
+
 <script src="app.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>
