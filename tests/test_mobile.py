@@ -50,7 +50,7 @@ try:
    check(tag+' item saved',pg.evaluate("S.items.some(i=>i.name==='اختبار موبايل')"))
    # action sheet
    c=pg.locator('article.card',has_text='اختبار موبايل');c.locator('.more').click();pg.wait_for_timeout(400)
-   check(tag+' action sheet',pg.locator('#dAct').is_visible() and pg.locator('#asBody [data-ac]').count()==9)
+   check(tag+' action sheet',pg.locator('#dAct').is_visible() and pg.locator('#asBody [data-ac]').count()==10)
    if w==390: pg.screenshot(path='shots/actions.png')
    pg.click('#asBody [data-ac=edit]');pg.wait_for_timeout(400)
    check(tag+' edit opens from sheet',pg.input_value('#iName')=='اختبار موبايل')

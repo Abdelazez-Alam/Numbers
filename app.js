@@ -17,9 +17,9 @@ const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
 const PKEY='dalili_settings_v1';
-const VER='2026.12.12';
+const VER='2026.12.12.2';
 // نقاط ربط لوحة الإدارة (admin.js يملؤها): سجل النشاط، النسخ التلقائية، التحديد الجماعي
-const ADM={selMode:false,sel:new Set(),ids:[],log(){},snap(){},bar(){},track(){},toggle(){},open(){},importFlow:null};
+const ADM={selMode:false,sel:new Set(),only:null,ids:[],log(){},snap(){},bar(){},track(){},toggle(){},open(){},importFlow:null};
 let P={theme:'auto',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20',ps:24,remind:true,lb:0,since:0,snz:0,open:[]};
 try{Object.assign(P,JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){}
 if(!/^#[0-9a-f]{6}$/i.test(P.accent))P.accent='#f5a524';
@@ -120,7 +120,7 @@ function clean(d){
  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.items))throw new Error('bad data');
  const ids=new Set(),seen=new Set(),icon=v=>str(v,8).replace(/[<>&"'`]/g,'')||'📌',col=(v,i)=>/^#[0-9a-f]{6}$/i.test(v)?v:COLORS[i%COLORS.length];
  const phs=x=>(Array.isArray(x.phones)?x.phones:[x.phone]).filter(p=>typeof p==='string').map(p=>lat(p.trim()).slice(0,30)).filter(Boolean).slice(0,PH_MAX);
- const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',...(str(x.job,40).trim()?{job:str(x.job,40).trim()}:{}),phones:phs(x),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0,...(str(x.area,40).trim()?{area:str(x.area,40).trim()}:{}),...(Number.isFinite(x.last)&&x.last>0?{last:Math.floor(x.last)}:{}),...(Number.isInteger(x.rate)&&x.rate>=1&&x.rate<=5?{rate:x.rate}:{})});
+ const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',...(str(x.job,40).trim()?{job:str(x.job,40).trim()}:{}),phones:phs(x),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0,...(str(x.area,40).trim()?{area:str(x.area,40).trim()}:{}),...(Number.isFinite(x.last)&&x.last>0?{last:Math.floor(x.last)}:{}),...(Number.isInteger(x.rate)&&x.rate>=1&&x.rate<=5?{rate:x.rate}:{}),...(x.pin?{pin:1}:{}),...(Number.isInteger(x.cnt)&&x.cnt>0?{cnt:Math.min(x.cnt,1e6)}:{})});
  const rc=d.cats.filter(c=>c&&okId(c.id)&&!RES.includes(c.id)&&!ids.has(c.id)&&ids.add(c.id)).slice(0,200);
  ids.clear();rc.forEach(c=>ids.add(c.id));
  // مستويان فقط: للتصنيف الفرعي أب رئيسي موجود، وأي علاقة أخرى تُهمل
@@ -191,6 +191,9 @@ function normMap(s){
  return{n,map};
 }
 const norm=s=>normMap(s).n;
+// للبحث فقط: يوحّد الحروف المتقاربة في اللهجة (ث/ت، ذ/د، ظ/ض، ص/س، ط/ت) فتطابق «سباك» و«صباك» و«تلمبة» و«طلمبة»
+const dia=s=>s.replace(/ث/g,'ت').replace(/ذ/g,'د').replace(/ظ/g,'ض').replace(/ص/g,'س').replace(/ط/g,'ت');
+const SYNG=[];
 function lev(a,b){
  const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i)=>i);
  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}
@@ -205,14 +208,16 @@ const catIds=id=>{const c=S.cats.find(x=>x.id===id);return c&&!c.parent?[id,...s
 const catCount=id=>{const s=new Set(catIds(id));return S.items.filter(i=>s.has(i.cat)).length};
 const catPath=c=>{const p=c.parent&&S.cats.find(x=>x.id===c.parent);return p?p.name+' › '+c.name:c.name};
 function search(text){
- const toks=norm(text).split(/\s+/).filter(Boolean),pm=new Map(S.cats.map(c=>[c.id,norm(catPath(c))]));
+ const toks=dia(norm(text)).split(/\s+/).filter(Boolean),pm=new Map(S.cats.map(c=>[c.id,dia(norm(catPath(c)))]));
  return S.items.map(it=>{
-  const f=[[norm(it.name),5],[norm(it.job),4],[pm.get(it.cat)||'',3],[norm(it.addr),2],[norm(it.area),2],[norm(it.note),1]];
+  const f=[[dia(norm(it.name)),5],[dia(norm(it.job)),4],[pm.get(it.cat)||'',3],[dia(norm(it.addr)),2],[dia(norm(it.area)),2],[dia(norm(it.note)),1]];
   const pk=(it.phones||[]).map(p=>[p.replace(/\D/g,''),phKey(p)]);
   let score=0;
   for(const t of toks){
    let hit=0;
    for(const[v,w]of f)if(v.includes(t))hit=Math.max(hit,w);
+   // مرادفات المهن العامية: كهربجي ≈ كهربائي، مواسيرجي ≈ سباك...
+   if(!hit&&t.length>=3)for(const g of SYNG)if(g.some(w=>w.includes(t)||(w.length>=3&&t.includes(w)))){for(const w of g)for(const[v,x]of f)if(v.includes(w))hit=Math.max(hit,x-1)}
    // الرقم: يُقارن بصيغته كما كُتبت وبصيغته الدولية، فيطابق +20 و010 و0020 معًا
    const td=/^[\d+]+$/.test(t)?t.replace(/\D/g,''):'';
    const tk=td.length>=4?phKey(t):'';
@@ -226,8 +231,8 @@ function search(text){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hl(text){
  text=String(text||'');if(!q.trim())return esc(text);
- const{n,map}=normMap(text),rg=[];
- norm(q).split(/\s+/).filter(Boolean).forEach(t=>{let i=n.indexOf(t);while(i>-1){rg.push([map[i],map[i+t.length-1]+1]);i=n.indexOf(t,i+t.length)}});
+ const{n:n0,map}=normMap(text),n=dia(n0),rg=[];
+ dia(norm(q)).split(/\s+/).filter(Boolean).forEach(t=>{let i=n.indexOf(t);while(i>-1){rg.push([map[i],map[i+t.length-1]+1]);i=n.indexOf(t,i+t.length)}});
  if(!rg.length)return esc(text);
  rg.sort((a,b)=>a[0]-b[0]);
  const m=[rg[0]];for(const r of rg.slice(1)){const l=m[m.length-1];r[0]<=l[1]?l[1]=Math.max(l[1],r[1]):m.push(r)}
@@ -255,14 +260,44 @@ function renderTips(){
  $('#tips').innerHTML=t.join('');$('#tips').hidden=!t.length;
 }
 $('#tips').onclick=e=>{const a=e.target.closest('[data-tip]')?.dataset.tip;if(a==='org')openOrg();else if(a==='bk')$('#exp').click();else if(a==='snz'){P.snz=Date.now()+3*864e5;saveP();render()}};
+/* شريط التصنيفات الأفقي: تنقّل بلمسة واحدة */
+function pillsHTML(){
+ const c=catOf(active),top=['all','fav'].includes(active)?active:(c.parent||active),on=k=>!q.trim()&&k===top?' on':'';
+ return `<div class="pills" role="tablist" aria-label="التصنيفات"><button type="button" class="pill${on('all')}" data-cat="all">🏠 الكل<small>${S.items.length}</small></button><button type="button" class="pill${on('fav')}" data-cat="fav">⭐ المفضلة<small>${S.items.filter(i=>i.fav).length}</small></button>`+
+  topCats().map(x=>`<button type="button" class="pill${on(x.id)}" data-cat="${x.id}">${esc(x.icon)} ${esc(x.name)}<small>${catCount(x.id)}</small></button>`).join('')+'</div>';
+}
+/* الأهم: المثبّت يدويًا (حتى 6) ثم الأكثر تواصلًا تلقائيًا */
+function pinnedList(){
+ const L=(a,b)=>(a||'').localeCompare(b||'','ar');
+ const man=S.items.filter(i=>i.pin).sort((a,b)=>(b.last||0)-(a.last||0)||L(a.name,b.name)).slice(0,6);
+ const auto=S.items.filter(i=>!i.pin&&(i.cnt||0)>=2).sort((a,b)=>(b.cnt||0)-(a.cnt||0)||(b.last||0)-(a.last||0)).slice(0,6-man.length);
+ return[...man.map(i=>[i,1]),...auto.map(i=>[i,0])];
+}
+function pinnedHTML(hide){
+ if(hide||active!=='all')return'';
+ const pn=pinnedList();if(!pn.length)return'';
+ return `<section class="pinned" aria-label="الأهم"><div class="top"><h2>📌 الأهم</h2><span>المثبّتة والأكثر تواصلًا</span></div><div class="pgrid">`+pn.map(([it,m])=>{
+  const c=catOf(it.cat),p0=it.phones[0]||'',ph=p0.replace(/[^\d+]/g,''),wa=phKey(p0);
+  return `<div class="pc" data-id="${it.id}" style="--c:${c.color}"><button type="button" class="pin${m?' on':''}" data-pin="${it.id}" title="${m?'إلغاء التثبيت':'تثبيت'}" aria-label="${m?'إلغاء التثبيت':'تثبيت'}">${m?'📌':'🔥'}</button>
+   <button type="button" class="pn" data-edit="${it.id}"><span class="pav">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:esc(c.icon)}</span><b>${esc(it.name)}</b><small>${esc(catPath(c))}</small></button>
+   <div class="pa">${ph?`<a class="pcall" href="tel:${ph}" aria-label="اتصال بـ ${esc(it.name)}">📞 اتصال</a>`:''}${wa?`<a class="pwa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer" aria-label="واتساب ${esc(it.name)}">💬</a>`:''}</div></div>`}).join('')+'</div></section>';
+}
+function togglePin(id){
+ sync();const it=S.items.find(i=>i.id===id);if(!it)return render();
+ if(it.pin)delete it.pin;
+ else{if(S.items.filter(i=>i.pin).length>=6){toast('الحد الأقصى 6 أرقام مثبتة. ألغِ تثبيت رقم أولًا',null,true);return}it.pin=1}
+ if(save())toast(it.pin?'تم التثبيت في «الأهم»':'أُلغي التثبيت');render();
+}
 function renderList(){
  if(active==='trash'&&!q.trim()){renderTrash();return}
+ ADM.track(active+'|'+q);
  let list,title,sub='';
  const L=(a,b)=>(a||'').localeCompare(b||'','ar');
  if(q.trim()){list=search(q);title='نتائج البحث';sub=`“${esc(q.trim())}”`}
  else if(active==='all'){list=S.items;title='كل السجلات'}
  else if(active==='fav'){list=S.items.filter(i=>i.fav);title='المفضلة'}
  else{const c=catOf(active),ids=new Set(catIds(active));list=S.items.filter(i=>ids.has(i.cat));title=c.icon+' '+catPath(c)}
+ if(ADM.only){list=S.items.filter(i=>ADM.only.has(i.id));title='🎯 السجلات المحددة';sub='';if(!list.length)ADM.only=null}
  const base=list,areas=[...new Map(base.filter(i=>i.area).map(i=>[ckey(i.area),i.area])).values()].sort(L);
  if(areaF)list=list.filter(i=>i.area&&ckey(i.area)===ckey(areaF));
  if(rateF)list=list.filter(i=>(i.rate||0)>=rateF);
@@ -274,10 +309,10 @@ function renderList(){
   else if(P.sort==='old')list=[...list].reverse();
  }
 
- ADM.track(active+'|'+q);ADM.ids=list.map(i=>i.id);
+ ADM.ids=list.map(i=>i.id);
  const total=list.length,pages=Math.max(1,Math.ceil(total/P.ps));if(page>pages)page=pages;
  const view=list.slice((page-1)*P.ps,page*P.ps);
- let h=`<div class="top"><h2>${active!=='all'&&!q.trim()&&active!=='fav'?esc(title):title}</h2><span>${sub} ${list.length} سجل</span></div>`;
+ let h=pillsHTML()+pinnedHTML(q.trim()||areaF||rateF||ADM.selMode||ADM.only||page>1)+(ADM.only?`<div class="err tip"><span>🎯 يُعرض ${list.length} سجل محدد فقط.</span><div><button type="button" class="sbtn" data-onlyclear>عرض الكل</button></div></div>`:'')+`<div class="top"><h2>${active!=='all'&&!q.trim()&&active!=='fav'?esc(title):title}</h2><span>${sub} ${list.length} سجل</span></div>`;
  let chips='';
  if(!q.trim()&&!RES.includes(active)){
   const c=catOf(active),par=c.parent&&S.cats.find(x=>x.id===c.parent),top=par||c;
@@ -308,7 +343,7 @@ function renderList(){
    ${showCat?`<div class="cb">${esc(c.icon)} ${esc(catPath(c))}</div>`:''}
    <div class="meta ${rt||it.last?'':'e'}"><span class="stars ${rt?'':'z'}">${[1,2,3,4,5].map(n=>`<button type="button" class="st ${n<=rt?'on':''}" data-rate="${n}" data-id="${it.id}" aria-label="تقييم ${n} من 5">★</button>`).join('')}</span>${it.last?`<small>آخر تواصل: ${ago(it.last)}</small>`:''}</div>
    <div class="act">${ph?`<a class="call" href="tel:${ph}">اتصال</a>`:''}${wa?`<a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">واتساب</a>`:''}
-    <button class="ico more" data-more="${it.id}" aria-label="المزيد">⋯</button><button class="ico" data-share="${it.id}" title="مشاركة" aria-label="مشاركة">📤</button><button class="ico" data-edit="${it.id}" title="تعديل">✏️</button><button class="ico rm" data-rm="${it.id}" title="حذف">🗑️</button></div>
+    <button class="ico more" data-more="${it.id}" aria-label="المزيد">⋯</button><button class="ico${it.pin?' on':''}" data-pin="${it.id}" title="${it.pin?'إلغاء التثبيت':'تثبيت في الأهم'}" aria-label="تثبيت">📌</button><button class="ico" data-share="${it.id}" title="مشاركة" aria-label="مشاركة">📤</button><button class="ico" data-edit="${it.id}" title="تعديل">✏️</button><button class="ico rm" data-rm="${it.id}" title="حذف">🗑️</button></div>
   </article></div>`}).join('')+'</div>'+pager(total);
  $('#content').innerHTML=h;
 }
@@ -357,8 +392,8 @@ $('#content').onclick=e=>{
  const im=e.target.closest('.av img');
  if(im){const cd=im.closest('.card');$('#lbImg').src=im.src;$('#lbName').textContent=cd.querySelector('h3').textContent;$('#lbJob').textContent=cd.querySelector('.job')?.textContent||'';$('#dPic').showModal();return}
  // الضغط على اتصال أو واتساب أو الرقم يسجّل «آخر تواصل»
- const lk=e.target.closest('a.call,a.wa,a.row.ph,a.swb');
- if(lk){const id=lk.closest('[data-id]')?.dataset.id;if(id){sync();const it=S.items.find(i=>i.id===id);if(it){it.last=Date.now();if(save())setTimeout(render,700)}}return}
+ const lk=e.target.closest('a.call,a.wa,a.row.ph,a.swb,a.pcall,a.pwa');
+ if(lk){const id=lk.closest('[data-id]')?.dataset.id;if(id){sync();const it=S.items.find(i=>i.id===id);if(it){it.last=Date.now();it.cnt=(it.cnt||0)+1;if(save())setTimeout(render,700)}}return}
  const t=e.target.closest('button');if(!t)return;
  const D=t.dataset;
  if(D.pg){page=+D.pg;render();$('#content').scrollTop=0}
@@ -368,6 +403,8 @@ $('#content').onclick=e=>{
  else if(D.cat){active=D.cat;openTree(D.cat);page=1;render();$('#content').scrollTop=0}
  else if(D.addsub)openCat(D.addsub)
  else if(D.editcat)openCat('',D.editcat)
+ else if(D.pin)togglePin(D.pin)
+ else if(D.onlyclear!==undefined){ADM.only=null;ADM.sel.clear();ADM.selMode=false;render()}
  else if(D.seltog!==undefined){ADM.selMode=!ADM.selMode;if(!ADM.selMode)ADM.sel.clear();render()}
  else if(D.ftog!==undefined){filtOpen=!filtOpen;render()}
  else if(D.clearf!==undefined){areaF='';rateF=0;page=1;render()}
@@ -379,7 +416,7 @@ $('#content').onclick=e=>{
  else if(D.edit)openItem(D.edit);
  else if(D.rm){sync();const it=S.items.find(i=>i.id===D.rm);if(!it){render();return}trashItem(it);const ok=save();render();if(ok)toast('نُقل إلى المحذوفات',()=>restoreItem(it.id))}
 };
-let tm;$('#q').oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{q=e.target.value;page=1;render()},120)};
+let tm;$('#q').oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{q=e.target.value;page=1;render()},60)};
 {const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$('#mic');
 if(SR){mic.hidden=false;let rec=null;
  mic.onclick=()=>{if(rec){rec.stop();return}
@@ -503,7 +540,7 @@ const stem=k=>{for(const f of['ين','ون','ات','ي','ه'])if(k.length-f.leng
 const SYN=new Map();
 [['سباك','سباكة','مواسيرجي','فني سباكة'],['كهربائي','كهرباء','كهربجي','فني كهرباء'],['نقاش','دهان','نقاشة','دهانات'],['نجار','نجارة'],['حداد','حدادة'],
  ['ميكانيكي','ميكانيكا','ميكانيكي سيارات'],['تكييف','مكيفات','فني تكييف','مكيف'],['مبيض','محارة','مبيض محارة','محار'],['ألومنيوم','المونيوم','ألوميتال'],
- ['منجد','تنجيد'],['سمكري','سمكرة'],['دش','ستلايت','فني دش'],['غسالات','فني غسالات','صيانة غسالات']].forEach((g,i)=>g.forEach(w=>SYN.set(ckey(w),i)));
+ ['منجد','تنجيد'],['سمكري','سمكرة'],['دش','ستلايت','فني دش'],['غسالات','فني غسالات','صيانة غسالات']].forEach((g,i)=>{SYNG[i]=g.map(w=>dia(norm(w)));g.forEach(w=>SYN.set(ckey(w),i))});
 function similar(a,b){
  const x=ckey(a),y=ckey(b),n=Math.min(x.length,y.length),m=Math.max(x.length,y.length);
  if(x===y)return false;
@@ -776,6 +813,7 @@ function openAct(id){
  <div class="asr" role="group" aria-label="التقييم">${[1,2,3,4,5].map(n=>`<button type="button" class="${n<=(it.rate||0)?'on':''}" data-ac="rate" data-n="${n}" data-id="${it.id}" aria-label="تقييم ${n} من 5">★</button>`).join('')}</div>
  <button type="button" data-ac="edit" data-id="${it.id}">✏️ تعديل</button>
  <button type="button" data-ac="fav" data-id="${it.id}">${it.fav?'★ إزالة من المفضلة':'☆ إضافة للمفضلة'}</button>
+ <button type="button" data-ac="pin" data-id="${it.id}">${it.pin?'📌 إلغاء التثبيت من «الأهم»':'📌 تثبيت في «الأهم»'}</button>
  <button type="button" data-ac="share" data-id="${it.id}">📤 مشاركة</button>
  <button type="button" class="dg" data-ac="rm" data-id="${it.id}">🗑️ حذف</button>`;
  $('#dAct').showModal();
@@ -783,6 +821,7 @@ function openAct(id){
 $('#asBody').onclick=e=>{
  const b=e.target.closest('[data-ac]');if(!b)return;const id=b.dataset.id,a=b.dataset.ac;$('#dAct').close();
  if(a==='edit')openItem(id);
+ else if(a==='pin')togglePin(id)
  else if(a==='rate'){sync();const it=S.items.find(i=>i.id===id);if(it){const n=+b.dataset.n;it.rate=it.rate===n?0:n;save()}render()}
  else if(a==='share'){const it=S.items.find(i=>i.id===id);if(it)shareItem(it)}
  else if(a==='fav'){sync();const it=S.items.find(i=>i.id===id);if(it){it.fav=it.fav?0:1;save()}render()}

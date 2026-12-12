@@ -13,12 +13,12 @@ ADM.log=(prevStr,next)=>{
  if(!a||!Array.isArray(a.items))return;
  const A=new Map(a.items.map(i=>[i.id,i])),AT=new Map((a.trash||[]).map(i=>[i.id,i]));
  const N=new Map(next.items.map(i=>[i.id,i])),NT=new Map(next.trash.map(i=>[i.id,i]));
- const add=[],del=[],rest=[],kill=[],edit=[],call=[],fav=[],rate=[];
+ const add=[],del=[],rest=[],kill=[],edit=[],call=[],fav=[],rate=[],pin=[];
  N.forEach((i,id)=>{
   if(!A.has(id)){(AT.has(id)?rest:add).push(i);return}
   const o=A.get(id);if(JSON.stringify(o)===JSON.stringify(i))return;
   const ks=[...new Set([...Object.keys(o),...Object.keys(i)])].filter(k=>JSON.stringify(o[k])!==JSON.stringify(i[k]));
-  if(ks.every(k=>k==='last'))call.push(i);else if(ks.every(k=>k==='fav'))fav.push(i);else if(ks.every(k=>k==='rate'))rate.push(i);else edit.push(i);
+  if(ks.every(k=>k==='last'||k==='cnt'))call.push(i);else if(ks.every(k=>k==='pin'))pin.push(i);else if(ks.every(k=>k==='fav'))fav.push(i);else if(ks.every(k=>k==='rate'))rate.push(i);else edit.push(i);
  });
  A.forEach((o,id)=>{if(!N.has(id))(NT.has(id)?del:kill).push(o)});
  AT.forEach((o,id)=>{if(!NT.has(id)&&!N.has(id))kill.push(o)});
@@ -27,7 +27,7 @@ ADM.log=(prevStr,next)=>{
  CA.forEach((c,id)=>{if(!CN.has(id))cdel.push(c)});
  const out=[],now=Date.now(),p=(ic,t,arr)=>arr.length&&out.push({t:now,m:`${ic} ${t}: ${nmList(arr)}`});
  p('➕','إضافة',add);p('✏️','تعديل',edit);p('🗑️','حذف (إلى المحذوفات)',del);p('♻️','استرجاع',rest);p('❌','حذف نهائي',kill);
- p('📞','تواصل',call);p('⭐','مفضلة',fav);p('🌟','تقييم',rate);
+ p('📞','تواصل',call);p('📌','تثبيت/إلغاء تثبيت',pin);p('⭐','مفضلة',fav);p('🌟','تقييم',rate);
  p('📁','تصنيف جديد',cadd);p('🏷️','إعادة تسمية تصنيف',cren);p('↔️','نقل تصنيف',cmov);p('🧹','حذف تصنيف',cdel);
  if(out.length)setLog([...getLog(),...out]);
 };
@@ -68,7 +68,7 @@ async function restoreSnap(id){
 
 /* ───── التحديد الجماعي ───── */
 let selKey='';
-ADM.track=k=>{if(k!==selKey){selKey=k;ADM.sel.clear()}};
+ADM.track=k=>{if(k!==selKey){selKey=k;ADM.sel.clear();ADM.only=null}};
 ADM.toggle=id=>{
  ADM.sel.has(id)?ADM.sel.delete(id):ADM.sel.add(id);
  const c=document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
@@ -82,7 +82,7 @@ ADM.bar=()=>{
  b.innerHTML=`<b>${n} محدد</b><button type="button" data-b="all">الكل (${ADM.ids.length})</button><button type="button" data-b="none"${d}>إلغاء التحديد</button>
  <button type="button" data-b="move"${d}>📁 نقل</button><button type="button" data-b="area"${d}>📍 منطقة</button><button type="button" data-b="fav"${d}>⭐ مفضلة</button><button type="button" class="dng" data-b="del"${d}>🗑️ حذف</button><button type="button" data-b="exit">✕ إنهاء</button>`;
 };
-function setSel(on){ADM.selMode=on;if(!on)ADM.sel.clear();render()}
+function setSel(on){ADM.selMode=on;if(!on){ADM.sel.clear();ADM.only=null}render()}
 // يطبّق تعديلًا على السجلات المحددة: نسخة تلقائية قبله، وزر «تراجع» بعده
 function bulkApply(label,fn){
  sync();
@@ -90,7 +90,7 @@ function bulkApply(label,fn){
  const prev=base;ADM.snap('قبل '+label);
  fn(its);
  if(!save()){render();return false}
- ADM.sel.clear();ADM.selMode=false;render();
+ ADM.sel.clear();ADM.only=null;ADM.selMode=false;render();
  toast(`${label}: ${its.length} سجل`,()=>{try{if(replaceAll(clean(JSON.parse(prev))))render()}catch(e){}});
  return true;
 }
@@ -209,7 +209,7 @@ function mergeItems(g){
   (o.phones||[]).forEach(p=>{if(keep.phones.length<8&&!ks.has(phKey(p))){keep.phones.push(p);ks.add(phKey(p))}});
   if(!keep.area&&o.area)keep.area=o.area;if(!keep.addr&&o.addr)keep.addr=o.addr;
   if(o.note&&o.note!==keep.note)keep.note=[keep.note,o.note].filter(Boolean).join(' · ').slice(0,500);
-  if(o.fav)keep.fav=1;if((o.rate||0)>(keep.rate||0))keep.rate=o.rate;if((o.last||0)>(keep.last||0))keep.last=o.last;
+  if(o.fav)keep.fav=1;if(o.pin)keep.pin=1;keep.cnt=(keep.cnt||0)+(o.cnt||0);if(!keep.cnt)delete keep.cnt;if((o.rate||0)>(keep.rate||0))keep.rate=o.rate;if((o.last||0)>(keep.last||0))keep.last=o.last;
   if(!IMG.has(keep.id)&&IMG.has(o.id)){IMG.set(keep.id,IMG.get(o.id));idb.put(keep.id,IMG.get(o.id))}
   trashItem(o);
  });
@@ -224,8 +224,8 @@ function admAction(a,d){
  if(a==='selissue'){
   const f={nophone:i=>!validPh(i),noarea:i=>!i.area,norate:i=>!i.rate}[d.k];if(!f)return;
   active='all';q='';$('#q').value='';page=1;areaF='';rateF=0;ADM.selMode=true;ADM.track('all|');ADM.sel.clear();
-  S.items.filter(f).forEach(i=>ADM.sel.add(i.id));
-  $('#dAdm').close();render();toast(`حُدّد ${ADM.sel.size} سجل. اختر العملية من الشريط السفلي`);return;
+  const hit=S.items.filter(f);hit.forEach(i=>ADM.sel.add(i.id));ADM.only=new Set(hit.map(i=>i.id));
+  $('#dAdm').close();render();toast(hit.length?`يُعرض ${hit.length} سجل محدد فقط. اختر العملية من الشريط السفلي`:'لا توجد سجلات بهذه المشكلة');if(!hit.length)setSel(false);return;
  }
  if(a==='mergeitems'){const g=admCache.dg&&admCache.dg[+d.g];if(g)mergeItems(g);return}
  if(a==='mergecat'){
