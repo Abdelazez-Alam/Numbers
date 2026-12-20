@@ -211,6 +211,7 @@ function mergeItems(g){
   if(o.note&&o.note!==keep.note)keep.note=[keep.note,o.note].filter(Boolean).join(' · ').slice(0,500);
   if(o.fav)keep.fav=1;if(o.pin)keep.pin=1;keep.cnt=(keep.cnt||0)+(o.cnt||0);if(!keep.cnt)delete keep.cnt;if((o.rate||0)>(keep.rate||0))keep.rate=o.rate;if((o.last||0)>(keep.last||0))keep.last=o.last;
   if(!IMG.has(keep.id)&&IMG.has(o.id)){IMG.set(keep.id,IMG.get(o.id));idb.put(keep.id,IMG.get(o.id))}
+  {const g0=galOf(keep.id),g=[...g0,...galOf(o.id)].slice(0,MAXG);if(g.length>g0.length)setGal(keep.id,g)}
   trashItem(o);
  });
  if(!save()){render();return}
@@ -304,6 +305,7 @@ function mergeImport(){
   const cat=catMap.get(i.cat)||(S.cats.some(c=>c.id===i.cat)?i.cat:null);if(!cat){skipped++;return}
   S.items.push({...i,cat});ids.add(i.id);(i.phones||[]).forEach(p=>pk.add(phKey(p)));added++;
   const im=raw&&raw.imgs&&raw.imgs[i.id];if(okImg(im)){IMG.set(i.id,im);idb.put(i.id,im)}
+  if(raw&&raw.imgs)for(let n=0;n<MAXG;n++){const k=i.id+'~'+n,g=raw.imgs[k];if(okImg(g)){IMG.set(k,g);idb.put(k,g)}}
  });
  if(!save()){render();return}
  active='all';page=1;render();

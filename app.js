@@ -9,7 +9,7 @@ const COLORS=['#2563eb','#e11d48','#059669','#d97706','#7c3aed','#0891b2','#db27
 const EMOJIS=['🛠️','⚡','🚿','🪚','🔨','🎨','❄️','🔧','🧱','🪟','🔑','🚚','🛒','🍽️','☕','💊','🏥','🏫','🚗','🧺','💈','📱','🏋️','🍰','🌸','📚','🏠','🌿'];
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let S={cats:[],items:[],trash:[]},active='all',q='',pickEmoji=EMOJIS[0],editId=null,page=1,tmpImg;
+let S={cats:[],items:[],trash:[]},active='all',q='',pickEmoji=EMOJIS[0],editId=null,page=1,tmpImg,tmpGal=[],galDirty=false;
 // seen: آخر نص قُرئ من التخزين · base: آخر حالة سليمة للرجوع إليها · damaged: نص تعذّرت قراءته
 let seen=null,base=null,damaged=null;
 let filtOpen=false,areaF='',rateF=0,formRate=0,editCatId=null,pickColor=COLORS[0];
@@ -17,7 +17,7 @@ const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
 const PKEY='dalili_settings_v1';
-const VER='2026.12.12.2';
+const VER='2026.12.20.1';
 // نقاط ربط لوحة الإدارة (admin.js يملؤها): سجل النشاط، النسخ التلقائية، التحديد الجماعي
 const ADM={selMode:false,sel:new Set(),only:null,ids:[],log(){},snap(){},bar(){},track(){},toggle(){},open(){},importFlow:null};
 let P={theme:'auto',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20',ps:24,remind:true,lb:0,since:0,snz:0,open:[]};
@@ -40,7 +40,11 @@ applyP();
 
 /* storage */
 /* images (IndexedDB) */
-const okImg=v=>typeof v==='string'&&v.length<200000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v);
+const okImg=v=>typeof v==='string'&&v.length<320000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v);
+const MAXG=10,baseId=k=>String(k).split('~')[0];
+const gkeys=id=>[...IMG.keys()].filter(k=>k.startsWith(id+'~')).sort((a,b)=>a.split('~')[1]-b.split('~')[1]);
+const galOf=id=>gkeys(id).map(k=>IMG.get(k));
+const setGal=(id,arr)=>{gkeys(id).forEach(k=>{IMG.delete(k);idb.del(k)});arr.slice(0,MAXG).forEach((v,n)=>{IMG.set(id+'~'+n,v);idb.put(id+'~'+n,v)})};
 const idb={db:null,
  open(){return new Promise(r=>{try{const q=indexedDB.open('dalili_img',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>{this.db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
  all(){return new Promise(r=>{if(!this.db)return r([]);const o=[];try{const c=this.db.transaction('img').objectStore('img').openCursor();c.onsuccess=()=>{const u=c.result;if(u){o.push([u.key,u.value]);u.continue()}else r(o)};c.onerror=()=>r(o)}catch(e){r(o)}})},
@@ -50,9 +54,9 @@ const idb={db:null,
  clear(){this.write(s=>s.clear())}};
 function setImgs(o){
  IMG.clear();idb.clear();
- if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if((S.items.some(i=>i.id===k)||S.trash.some(i=>i.id===k))&&okImg(v)){IMG.set(k,v);idb.put(k,v)}
+ if(o&&typeof o==='object'){const ids=new Set([...S.items,...S.trash].map(i=>i.id));for(const[k,v]of Object.entries(o)){const n=k.split('~')[1];if(ids.has(baseId(k))&&(n===undefined||(/^\d{1,2}$/.test(n)&&+n<MAXG))&&okImg(v)){IMG.set(k,v);idb.put(k,v)}}}
 }
-const exportData=()=>{const imgs={};[...S.items,...S.trash].forEach(i=>IMG.has(i.id)&&(imgs[i.id]=IMG.get(i.id)));return{...S,imgs}};
+const exportData=()=>{const imgs={},live=new Set([...S.items,...S.trash].map(i=>i.id));IMG.forEach((v,k)=>live.has(baseId(k))&&(imgs[k]=v));return{...S,imgs}};
 
 /* trash */
 function trashItem(it){
@@ -60,7 +64,7 @@ function trashItem(it){
  const c=catOf(it.cat),p=c.parent&&S.cats.find(x=>x.id===c.parent);
  S.trash.unshift({...it,at:Date.now(),cn:c.name,ci:c.icon,cc:c.color,...(p?{cpn:p.name}:{})});
 }
-const dropImgs=ids=>ids.forEach(id=>{IMG.delete(id);idb.del(id)});
+const dropImgs=ids=>ids.forEach(id=>{gkeys(id).forEach(k=>{IMG.delete(k);idb.del(k)});IMG.delete(id);idb.del(id)});
 function purgeTrash(){
  sync();
  const lim=Date.now()-TRASH_DAYS*864e5,old=S.trash.filter(t=>t.at<lim);
@@ -340,6 +344,7 @@ function renderList(){
    ${it.phones.map(p=>{const t=p.replace(/[^\d+]/g,'');const inner=`<span>${hl(p)}</span><i>📞</i>`;return t?`<a class="row ph" href="tel:${t}">${inner}</a>`:`<div class="row ph">${inner}</div>`}).join('')}
    ${it.area||it.addr?`<div class="row"><i>📍</i><span>${[it.area&&hl(it.area),it.addr&&hl(it.addr)].filter(Boolean).join(' · ')}</span></div>`:''}
    ${it.note?`<div class="row note"><i>📝</i><span>${hl(it.note)}</span></div>`:''}
+   ${(n=>n?`<button type="button" class="gbtn" data-gal="${it.id}">🖼 عرض الصور (${n})</button>`:'')(gkeys(it.id).length)}
    ${showCat?`<div class="cb">${esc(c.icon)} ${esc(catPath(c))}</div>`:''}
    <div class="meta ${rt||it.last?'':'e'}"><span class="stars ${rt?'':'z'}">${[1,2,3,4,5].map(n=>`<button type="button" class="st ${n<=rt?'on':''}" data-rate="${n}" data-id="${it.id}" aria-label="تقييم ${n} من 5">★</button>`).join('')}</span>${it.last?`<small>آخر تواصل: ${ago(it.last)}</small>`:''}</div>
    <div class="act">${ph?`<a class="call" href="tel:${ph}">اتصال</a>`:''}${wa?`<a class="wa" href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">واتساب</a>`:''}
@@ -389,6 +394,7 @@ $('#nav').onclick=e=>{
 };
 $('#content').onclick=e=>{
  if(ADM.selMode){const cd=e.target.closest('.card');if(cd){e.preventDefault();ADM.toggle(cd.dataset.id);return}}
+ const gb=e.target.closest('[data-gal]');if(gb){openGal(gb.dataset.gal);return}
  const im=e.target.closest('.av img');
  if(im){const cd=im.closest('.card');$('#lbImg').src=im.src;$('#lbName').textContent=cd.querySelector('h3').textContent;$('#lbJob').textContent=cd.querySelector('.job')?.textContent||'';$('#dPic').showModal();return}
  // الضغط على اتصال أو واتساب أو الرقم يسجّل «آخر تواصل»
@@ -442,7 +448,7 @@ function openItem(id){
  $('#tItem').textContent=id?'تعديل السجل':'إضافة جديدة';
  fillCats();
  $('#iCat').value=it.cat||(S.cats.some(c=>c.id===active)?active:topCats()[0].id);
- $('#iName').value=it.name||'';drawPhones(it.phones||[]);$('#iArea').value=it.area||'';fillAreas();formRate=it.rate||0;drawStars();$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';checkDup();tmpImg=undefined;drawPic();
+ $('#iName').value=it.name||'';drawPhones(it.phones||[]);$('#iArea').value=it.area||'';fillAreas();formRate=it.rate||0;drawStars();$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';checkDup();tmpImg=undefined;drawPic();tmpGal=editId?galOf(editId):[];galDirty=false;drawGal();
  $('#dItem').removeAttribute('data-dirty');$('#dItem').showModal();$('#iName').focus();
 }
 // قائمة التصنيف مجمّعة: كل تصنيف رئيسي له فروعه تحته
@@ -472,7 +478,7 @@ $('#newCatIn').onclick=()=>{const c=catOf($('#iCat').value);openCat(c.parent||c.
 $('#fItem').onsubmit=e=>{
  sync();
  if(editId&&!S.items.some(i=>i.id===editId)){
-  e.preventDefault();if(tmpImg===undefined)tmpImg=IMG.get(editId);editId=null;$('#tItem').textContent='إضافة جديدة';render();
+  e.preventDefault();if(tmpImg===undefined)tmpImg=IMG.get(editId);galDirty=tmpGal.length>0;editId=null;$('#tItem').textContent='إضافة جديدة';render();
   formErr('حُذف هذا السجل من تبويب آخر. اضغط «حفظ» مرة أخرى لإضافته كسجل جديد.');return}
  if(!S.cats.some(c=>c.id===$('#iCat').value)){
   e.preventDefault();fillCats();render();formErr('حُذف التصنيف المختار من تبويب آخر. راجع التصنيف ثم احفظ.');return}
@@ -484,7 +490,8 @@ $('#fItem').onsubmit=e=>{
  else S.items.unshift({...v,id:sid,fav:0});
  if(!save()){e.preventDefault();render();return}
  toast(editId?'تم تحديث السجل':'تمت الإضافة');
- if(tmpImg!==undefined){if(tmpImg){IMG.set(sid,tmpImg);idb.put(sid,tmpImg)}else dropImgs([sid])}
+ if(tmpImg!==undefined){if(tmpImg){IMG.set(sid,tmpImg);idb.put(sid,tmpImg)}else{IMG.delete(sid);idb.del(sid)}}
+ if(galDirty)setGal(sid,tmpGal);
  active=v.cat;openTree(v.cat);page=1;q='';$('#q').value='';render();
 };
 
@@ -580,6 +587,43 @@ $('#picFile').onchange=e=>{
 };
 
 /* category dialog */
+/* extra photos gallery (menu, previous work…) */
+function drawGal(){
+ $('#galGrid').innerHTML=tmpGal.map((v,n)=>`<div class="gt"><img src="${v}" alt=""><button type="button" data-gdel="${n}" aria-label="حذف الصورة">✕</button></div>`).join('');
+ $('#galAdd').hidden=tmpGal.length>=MAXG;$('#galN').textContent=tmpGal.length?`(${tmpGal.length}/${MAXG})`:'';
+}
+const shrink=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onerror=no;fr.onload=()=>{const im=new Image();im.onerror=no;im.onload=()=>{
+ let sc=Math.min(1,1400/Math.max(im.width,im.height)),q=.78;
+ for(let t=0;t<9;t++){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',q);if(u.length<300000)return ok(u);if(q>.52)q-=.09;else sc*=.82}
+ no()};im.src=fr.result};fr.readAsDataURL(f)});
+$('#galAdd').onclick=()=>$('#galFile').click();
+$('#galFile').onchange=async e=>{
+ const fs=[...e.target.files];e.target.value='';let bad=0;
+ for(const f of fs){
+  if(tmpGal.length>=MAXG){toast('الحد الأقصى '+MAXG+' صور لكل سجل');break}
+  if(!/^image\//.test(f.type)||f.size>25e6){bad++;continue}
+  try{tmpGal.push(await shrink(f));galDirty=true;drawGal();$('#dItem').setAttribute('data-dirty','')}catch(_){bad++}
+ }
+ if(bad)toast('تعذّرت إضافة '+bad+' صورة');
+};
+$('#galGrid').onclick=e=>{const b=e.target.closest('[data-gdel]');if(b){tmpGal.splice(+b.dataset.gdel,1);galDirty=true;drawGal();$('#dItem').setAttribute('data-dirty','')}};
+let gList=[],gI=0;
+function showG(){
+ if(!gList.length)return;gI=(gI+gList.length)%gList.length;
+ $('#gImg').src=gList[gI];$('#gCnt').textContent=(gI+1)+' / '+gList.length;
+ $('#gDots').innerHTML=gList.map((_,n)=>`<i class="${n===gI?'on':''}"></i>`).join('');
+}
+function openGal(id){
+ gList=galOf(id);if(!gList.length)return;
+ const it=S.items.find(i=>i.id===id)||S.trash.find(i=>i.id===id);
+ $('#gName').textContent=it?it.name:'';gI=0;showG();$('#dGal').showModal();
+}
+$('#gPrev').onclick=()=>{gI--;showG()};$('#gNext').onclick=()=>{gI++;showG()};
+$('#gImg').onclick=()=>{gI++;showG()};
+$('#dGal').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){gI++;showG()}else if(e.key==='ArrowRight'){gI--;showG()}});
+{let tx=null;const g=$('#dGal');
+ g.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+ g.addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(d)>50){gI+=d<0?1:-1;showG()}},{passive:true})}
 function drawColors(){$('#cCols').innerHTML=COLORS.map(c=>`<button type="button" style="--c:${c}" class="${c===pickColor?'on':''}" data-col="${c}" aria-label="لون"></button>`).join('')}
 const syncColW=()=>{$('#cColW').hidden=!!$('#cPar').value};
 function openCat(par='',edit=''){
@@ -1019,7 +1063,7 @@ load();render();
 idb.open().then(()=>idb.all()).then(a=>{
  // صور السجلات المحذوفة نهائيًا من زمن سابق تُحذف من التخزين
  const live=new Set([...S.items,...S.trash].map(i=>i.id));
- a.forEach(([k,v])=>{if(!live.has(k))idb.del(k);else okImg(v)&&IMG.set(k,v)});
+ a.forEach(([k,v])=>{if(!live.has(baseId(k)))idb.del(k);else okImg(v)&&IMG.set(k,v)});
  purgeTrash();render()});
 
 $('#ver').textContent='الإصدار '+VER;

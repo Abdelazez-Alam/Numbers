@@ -52,6 +52,9 @@
 <dialog id="dItem" aria-label="سجل"><form method="dialog" id="fItem">
  <h2 id="tItem">إضافة جديدة</h2>
  <div class="pic"><div class="pv" id="picPrev">📷</div><div class="pb"><button type="button" class="sbtn" id="picBtn">اختيار صورة</button><button type="button" class="sbtn" id="picRm" hidden>إزالة</button><small>اختياري · تُصغَّر تلقائيًا ولا تغادر جهازك</small></div><input type="file" id="picFile" accept="image/*" hidden></div>
+ <div class="galh"><span>صور إضافية <small id="galN"></small></span><button type="button" class="sbtn" id="galAdd">＋ إضافة صور</button></div>
+ <small class="gals">مثل المنيو أو أعمال سابقة · حتى 10 صور، تُصغَّر تلقائيًا ولا تغادر جهازك</small>
+ <div id="galGrid"></div><input type="file" id="galFile" accept="image/*" multiple hidden>
  <label>الاسم<input id="iName" required maxlength="60" placeholder="مثال: أحمد محمد / سوبر ماركت النور"></label>
  <div class="catrow"><label>التصنيف<select id="iCat" required></select></label><button type="button" class="sbtn" id="newCatIn" title="إضافة تصنيف أو تصنيف فرعي">＋ تصنيف</button></div>
  <div class="phs"><span class="phl">أرقام الهاتف</span><div id="phones"></div><button type="button" class="sbtn" id="addPh">＋ رقم آخر</button></div>
@@ -73,6 +76,7 @@
  <div class="dbtn"><button type="submit" class="btn pri" id="cSave">إضافة التصنيف</button><button type="button" class="btn gh" data-close>إلغاء</button></div>
 </form></dialog>
 
+<dialog id="dGal" class="lb gal" aria-label="معرض الصور"><button class="x lbx" data-close aria-label="إغلاق">✕</button><img id="gImg" alt=""><div class="lbc"><b id="gName"></b><span id="gCnt"></span></div><div class="gnav"><button type="button" id="gPrev" aria-label="السابقة">›</button><div id="gDots"></div><button type="button" id="gNext" aria-label="التالية">‹</button></div></dialog>
 <dialog id="dPic" class="lb"><button class="x lbx" data-close aria-label="إغلاق">✕</button><img id="lbImg" alt=""><div class="lbc"><b id="lbName"></b><span id="lbJob"></span></div></dialog>
 
 <dialog id="dSet" aria-label="الإعدادات"><div class="set">
