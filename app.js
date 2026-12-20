@@ -17,7 +17,7 @@ const TRASH_DAYS=30,IMG=new Map();
 
 /* settings store */
 const PKEY='dalili_settings_v1';
-const VER='2026.12.20.1';
+const VER='2026.12.20.2';
 // نقاط ربط لوحة الإدارة (admin.js يملؤها): سجل النشاط، النسخ التلقائية، التحديد الجماعي
 const ADM={selMode:false,sel:new Set(),only:null,ids:[],log(){},snap(){},bar(){},track(){},toggle(){},open(){},importFlow:null};
 let P={theme:'auto',accent:'#f5a524',fs:'m',view:'grid',sort:'new',anim:'on',cc:'20',ps:24,remind:true,lb:0,since:0,snz:0,open:[]};
@@ -120,11 +120,12 @@ function renderTrash(){
 
 const SAFE=/^[\w-]{1,40}$/,okId=v=>typeof v==='string'&&SAFE.test(v),str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 const RES=['all','fav','trash'];
+const fbUrl=v=>{v=String(v||'').trim().slice(0,300);if(!v)return'';if(!/^https?:\/\//i.test(v))v='https://'+v.replace(/^\/+/,'');try{const u=new URL(v),h=u.hostname.toLowerCase();if(!/^https?:$/.test(u.protocol)||!(h==='fb.com'||h==='fb.me'||h==='facebook.com'||h.endsWith('.facebook.com')))return'';u.protocol='https:';u.username=u.password='';const r=u.href;return r.length<=300?r:''}catch(e){return''}};
 function clean(d){
  if(!d||!Array.isArray(d.cats)||!Array.isArray(d.items))throw new Error('bad data');
  const ids=new Set(),seen=new Set(),icon=v=>str(v,8).replace(/[<>&"'`]/g,'')||'📌',col=(v,i)=>/^#[0-9a-f]{6}$/i.test(v)?v:COLORS[i%COLORS.length];
  const phs=x=>(Array.isArray(x.phones)?x.phones:[x.phone]).filter(p=>typeof p==='string').map(p=>lat(p.trim()).slice(0,30)).filter(Boolean).slice(0,PH_MAX);
- const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',...(str(x.job,40).trim()?{job:str(x.job,40).trim()}:{}),phones:phs(x),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0,...(str(x.area,40).trim()?{area:str(x.area,40).trim()}:{}),...(Number.isFinite(x.last)&&x.last>0?{last:Math.floor(x.last)}:{}),...(Number.isInteger(x.rate)&&x.rate>=1&&x.rate<=5?{rate:x.rate}:{}),...(x.pin?{pin:1}:{}),...(Number.isInteger(x.cnt)&&x.cnt>0?{cnt:Math.min(x.cnt,1e6)}:{})});
+ const fields=x=>({id:x.id,cat:x.cat,name:str(x.name,60)||'بدون اسم',...(str(x.job,40).trim()?{job:str(x.job,40).trim()}:{}),phones:phs(x),addr:str(x.addr,120),note:str(x.note,300),fav:x.fav?1:0,...(str(x.area,40).trim()?{area:str(x.area,40).trim()}:{}),...(Number.isFinite(x.last)&&x.last>0?{last:Math.floor(x.last)}:{}),...(Number.isInteger(x.rate)&&x.rate>=1&&x.rate<=5?{rate:x.rate}:{}),...(x.pin?{pin:1}:{}),...(fbUrl(x.fb)?{fb:fbUrl(x.fb)}:{}),...(Number.isInteger(x.cnt)&&x.cnt>0?{cnt:Math.min(x.cnt,1e6)}:{})});
  const rc=d.cats.filter(c=>c&&okId(c.id)&&!RES.includes(c.id)&&!ids.has(c.id)&&ids.add(c.id)).slice(0,200);
  ids.clear();rc.forEach(c=>ids.add(c.id));
  // مستويان فقط: للتصنيف الفرعي أب رئيسي موجود، وأي علاقة أخرى تُهمل
@@ -343,6 +344,7 @@ function renderList(){
    <div class="ch"><div class="av">${IMG.has(it.id)?`<img src="${IMG.get(it.id)}" alt="">`:esc(c.icon)}</div><div><h3>${hl(it.name)}</h3>${pill?`<span class="job">${hl(pill)}</span>`:''}</div></div>
    ${it.phones.map(p=>{const t=p.replace(/[^\d+]/g,'');const inner=`<span>${hl(p)}</span><i>📞</i>`;return t?`<a class="row ph" href="tel:${t}">${inner}</a>`:`<div class="row ph">${inner}</div>`}).join('')}
    ${it.area||it.addr?`<div class="row"><i>📍</i><span>${[it.area&&hl(it.area),it.addr&&hl(it.addr)].filter(Boolean).join(' · ')}</span></div>`:''}
+   ${it.fb&&fbUrl(it.fb)?`<a class="row fbl" href="${esc(fbUrl(it.fb))}" target="_blank" rel="noopener noreferrer"><i>📘</i><span>صفحة الفيسبوك</span></a>`:''}
    ${it.note?`<div class="row note"><i>📝</i><span>${hl(it.note)}</span></div>`:''}
    ${(n=>n?`<button type="button" class="gbtn" data-gal="${it.id}">🖼 عرض الصور (${n})</button>`:'')(gkeys(it.id).length)}
    ${showCat?`<div class="cb">${esc(c.icon)} ${esc(catPath(c))}</div>`:''}
@@ -378,7 +380,7 @@ function deleteCat(id){
  const ok=save();render();if(ok)toast(n?'حُذف التصنيف ونُقلت سجلاته إلى المحذوفات':'تم حذف التصنيف');
 }
 function shareItem(it){
- const text=[it.name,catPath(catOf(it.cat)),...(it.phones||[]),it.area,it.addr,it.note].filter(Boolean).join('\n');
+ const text=[it.name,catPath(catOf(it.cat)),...(it.phones||[]),it.area,it.addr,it.fb,it.note].filter(Boolean).join('\n');
  if(navigator.share)navigator.share({title:it.name,text}).catch(()=>{});
  else(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>toast('نُسخت بيانات السجل'),()=>toast('تعذّر النسخ',null,true));
 }
@@ -448,7 +450,7 @@ function openItem(id){
  $('#tItem').textContent=id?'تعديل السجل':'إضافة جديدة';
  fillCats();
  $('#iCat').value=it.cat||(S.cats.some(c=>c.id===active)?active:topCats()[0].id);
- $('#iName').value=it.name||'';drawPhones(it.phones||[]);$('#iArea').value=it.area||'';fillAreas();formRate=it.rate||0;drawStars();$('#iAddr').value=it.addr||'';$('#iNote').value=it.note||'';checkDup();tmpImg=undefined;drawPic();tmpGal=editId?galOf(editId):[];galDirty=false;drawGal();
+ $('#iName').value=it.name||'';drawPhones(it.phones||[]);$('#iArea').value=it.area||'';fillAreas();formRate=it.rate||0;drawStars();$('#iAddr').value=it.addr||'';$('#iFb').value=it.fb||'';$('#iNote').value=it.note||'';checkDup();tmpImg=undefined;drawPic();tmpGal=editId?galOf(editId):[];galDirty=false;drawGal();
  $('#dItem').removeAttribute('data-dirty');$('#dItem').showModal();$('#iName').focus();
 }
 // قائمة التصنيف مجمّعة: كل تصنيف رئيسي له فروعه تحته
@@ -483,8 +485,9 @@ $('#fItem').onsubmit=e=>{
  if(!S.cats.some(c=>c.id===$('#iCat').value)){
   e.preventDefault();fillCats();render();formErr('حُذف التصنيف المختار من تبويب آخر. راجع التصنيف ثم احفظ.');return}
  if(!$('#iName').value.trim()){e.preventDefault();formErr('اكتب اسمًا للسجل');$('#iName').focus();return}
+ if($('#iFb').value.trim()&&!fbUrl($('#iFb').value)){e.preventDefault();formErr('الرابط لازم يكون صفحة فيسبوك (facebook.com أو fb.com)');$('#iFb').focus();return}
  const d=checkDup();if(d){e.preventDefault();shakeErr(d);return}
- const v={name:$('#iName').value.trim(),cat:$('#iCat').value,phones:uniqPh(readPhones()),area:areaVal(),rate:formRate,addr:$('#iAddr').value.trim(),note:$('#iNote').value.trim()};
+ const v={name:$('#iName').value.trim(),cat:$('#iCat').value,phones:uniqPh(readPhones()),area:areaVal(),rate:formRate,addr:$('#iAddr').value.trim(),fb:fbUrl($('#iFb').value),note:$('#iNote').value.trim()};
  const sid=editId||uid();
  if(editId)Object.assign(S.items.find(i=>i.id===editId),v);
  else S.items.unshift({...v,id:sid,fav:0});

@@ -376,3 +376,6 @@ dialog.gal img#gImg{cursor:pointer;max-width:min(94vw,820px);max-height:72vh}
 .gnav>button{width:50px;height:46px;border-radius:14px;background:var(--card);color:var(--tx);font-size:24px;font-weight:700}
 #gDots{display:flex;gap:6px;max-width:40vw;flex-wrap:wrap;justify-content:center}
 #gDots i{width:8px;height:8px;border-radius:50%;background:#7a89a8;opacity:.6}#gDots i.on{background:#fff;opacity:1}
+
+.row.fbl{text-decoration:none;color:#1877f2;font-weight:700}
+.row.fbl:hover{text-decoration:underline}
